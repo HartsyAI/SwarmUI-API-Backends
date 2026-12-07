@@ -20,20 +20,6 @@ public sealed class OpenAIProvider : IProviderSource
     private static ModelDefinition[] Models =>
     [
         ModelDefinitionBuilder.Create()
-            .WithId("gpt-image-1.5")
-            .WithTitle("GPT Image 1.5")
-            .WithDescription("High-fidelity images with strong instruction following and accurate visual details")
-            .WithAuthor("OpenAI")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/OpenAI/gpt-image-1.5.png")
-            .WithDate("2025")
-            .WithUsageHint("Best for context-aware image generation requiring strong instruction following")
-            .WithTags("gpt-image", "high-quality", "text-accurate")
-            .WithFeatureFlag("gpt-image-1.5_params")
-            .WithFamily("image.openai")
-            .Build(),
-
-        ModelDefinitionBuilder.Create()
             .WithId("gpt-image-2")
             .WithTitle("GPT Image 2")
             .WithDescription("State-of-the-art image generation with exceptional photorealism, precise text rendering, and up to 2K resolution")

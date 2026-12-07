@@ -20,7 +20,7 @@ const APIBackendsConfig = {
 
     // Provider IDs mapped to their model-specific feature flags
     providers: {
-        openai_api: ['gpt-image-1.5_params', 'gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
+        openai_api: ['gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
         ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_style'],
         bfl_api: ['flux_ultra_params', 'flux_pro_params', 'flux_dev_params', 'flux_kontext_pro_params', 'flux_kontext_max_params', 'flux_2_max_params', 'flux_2_pro_params', 'flux_2_flex_params', 'flux_2_klein_params', 'bfl_prompt_enhance', 'bfl_flux3_params'],
         grok_api: ['grok_2_image_params'],
@@ -170,7 +170,6 @@ const APIBackendsConfig = {
         let flags = [];
         // Model-specific flag (gpt-image-2.5-* IDs also match 'gpt-image-2')
         if (modelName.includes('gpt-image-2')) flags.push('gpt-image-2_params');
-        else if (modelName.includes('gpt-image-1.5')) flags.push('gpt-image-1.5_params');
         // Shared GPT Image params (quality, background, moderation, output format, compression)
         if (modelName.includes('gpt-image-')) flags.push('gpt_image_params');
         // Image size param: all OpenAI image models
