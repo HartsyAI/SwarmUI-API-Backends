@@ -23,7 +23,7 @@ const APIBackendsConfig = {
         openai_api: ['gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
         ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_style'],
         bfl_api: ['flux_ultra_params', 'flux_pro_params', 'flux_dev_params', 'flux_kontext_pro_params', 'flux_kontext_max_params', 'flux_2_max_params', 'flux_2_pro_params', 'flux_2_flex_params', 'flux_2_klein_params', 'bfl_prompt_enhance', 'bfl_flux3_params'],
-        grok_api: ['grok_2_image_params'],
+        grok_api: ['grok_2_image_params', 'grok_video_params', 'grok_video_720'],
         google_api: ['google_gemini_params', 'google_gemini3_params'],
         fal_api: ['fal_t2i_params', 'fal_i2i_params', 'fal_video_params', 'fal_utility_params', 'fal_aspect_image', 'fal_resolution_image', 'fal_recraft_params', 'fal_kling_video_params', 'fal_veo_video_params', 'fal_minimax_video_params', 'fal_luma_video_params', 'fal_hunyuan_video_params', 'fal_seedance2_video_params', 'fal_seedance1_video_params', 'fal_seedance_ref_params']
     },
@@ -31,6 +31,8 @@ const APIBackendsConfig = {
     // Model name patterns to feature flags (order matters)
     modelPatterns: {
         grok_api: [
+            { pattern: 'grok-imagine-video-1.5', flag: 'grok_video_params' },
+            { pattern: 'grok-imagine-video', flag: 'grok_video_params' },
             { pattern: 'grok-2-image', flag: 'grok_2_image_params' }
         ],
         google_api: [

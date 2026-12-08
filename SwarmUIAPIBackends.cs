@@ -16,7 +16,7 @@ public static class APIBackendsPermissions
     public static readonly PermInfo PermUseOpenAI = Permissions.Register(new("use_openai", "Use OpenAI APIs", "Allows using OpenAI's GPT Image models for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseIdeogram = Permissions.Register(new("use_ideogram", "Use Ideogram API", "Allows using Ideogram's API for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseBlackForest = Permissions.Register(new("use_blackforest", "Use Black Forest Labs API", "Allows using Black Forest Labs' Flux model APIs for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
-    public static readonly PermInfo PermUseGrok = Permissions.Register(new("use_grok", "Use Grok API", "Allows using Grok's API for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
+    public static readonly PermInfo PermUseGrok = Permissions.Register(new("use_grok", "Use Grok API", "Allows using Grok's API for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseGoogleImagen = Permissions.Register(new("use_google_api", "Use Google API", "Allows using Google's Gemini image generation models for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseFal = Permissions.Register(new("use_fal_api", "Use Fal.ai API", "Allows using Fal.ai's 600+ models for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermViewCapabilities = Permissions.Register(new("view_api_model_capabilities", "View API Model Capabilities", "Allows reading the API model capability map that drives parameter visibility.", PermissionDefault.GUEST, APIBackendsPermGroup));
@@ -85,6 +85,8 @@ public class SwarmUIAPIBackends : Extension
     // Grok Parameters
     public static T2IRegisteredParam<string> AspectRatioParam_Grok;
     public static T2IRegisteredParam<string> ResolutionParam_Grok;
+    public static T2IRegisteredParam<string> DurationParam_GrokVideo, AspectRatioParam_GrokVideo, ResolutionParam_GrokVideo;
+    public static T2IRegisteredParam<bool> GenerateAudioParam_GrokVideo;
     public static T2IRegisteredParam<Image> InitImageParam_Grok => T2IParamTypes.InitImage;
 
     // Google Parameters
@@ -435,6 +437,25 @@ public class SwarmUIAPIBackends : Extension
             "'2k' - ~2048px on the longest side (higher quality, slower)",
             "1k", GetValues: _ => ["1k///1K (~1024px)", "2k///2K (~2048px)"],
             OrderPriority: -9, Group: Grok2ImageGroup, FeatureFlag: "grok_2_image_params"));
+
+        DurationParam_GrokVideo = T2IParamTypes.Register<string>(new("Grok Video Duration",
+            "Length of the generated video, 1 to 15 seconds.", "8",
+            GetValues: _ => [.. Enumerable.Range(1, 15).Select(i => $"{i}///{i} second{(i == 1 ? "" : "s")}")],
+            OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_params"));
+
+        AspectRatioParam_GrokVideo = T2IParamTypes.Register<string>(new("Grok Video Aspect Ratio",
+            "Aspect ratio for text-to-video. Ignored when an Init Image is supplied: the video then matches the image.", "16:9",
+            GetValues: _ => ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "1:1///Square (1:1)", "4:3///Standard (4:3)", "3:4///Portrait (3:4)", "3:2///Photo (3:2)", "2:3///Portrait (2:3)", "21:9///Cinematic (21:9)", "5:2///Banner (5:2)"],
+            OrderPriority: -9, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_params"));
+
+        ResolutionParam_GrokVideo = T2IParamTypes.Register<string>(new("Grok Video Resolution",
+            "Output resolution. 1080p needs Grok Imagine Video 1.5 or 1.5 Lite (the original model is capped at 720p). Higher resolutions take longer and cost more.", "480p",
+            GetValues: _ => ["480p///480p (Fastest)", "720p///720p (HD)", "1080p///1080p (Full HD, 1.5 models)"],
+            OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_params"));
+
+        GenerateAudioParam_GrokVideo = T2IParamTypes.Register<bool>(new("Grok Video Generate Audio",
+            "Generate an audio track, with lip-synced speech on the 1.5 models.", "true",
+            OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_params"));
 
         // Google Parameters
         AspectRatioParam_Google = T2IParamTypes.Register<string>(new("Google Aspect Ratio",
@@ -1166,7 +1187,7 @@ public class SwarmUIAPIBackends : Extension
             "flux_ultra_params", "flux_pro_params", "flux_dev_params",
             "flux_kontext_pro_params", "flux_kontext_max_params", "flux_2_max_params", "flux_2_pro_params",
             "flux_2_klein_params", "bfl_prompt_enhance",
-            "grok_2_image_params", "google_gemini_params", "google_gemini3_params",
+            "grok_2_image_params", "grok_video_params", "grok_video_720", "google_gemini_params", "google_gemini3_params",
             "fal_t2i_params", "fal_i2i_params", "fal_video_params", "fal_utility_params",
             "fal_aspect_image", "fal_resolution_image", "fal_recraft_params",
             "fal_kling_video_params", "fal_veo_video_params",

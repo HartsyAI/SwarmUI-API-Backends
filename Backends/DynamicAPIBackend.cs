@@ -257,6 +257,10 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
         else if (providerId is "grok_api")
         {
+            if (APIProviderRegistry.TryGetModel(modelName, out ModelDefinition grokModel) && grokModel.Modality == ModelModality.Video)
+            {
+                return GrokRequestBuilder.VideoGenerationUrl;
+            }
             // Generation takes no input image; source images go to the edits endpoint
             bool hasGrokInputImage = input.TryGet(T2IParamTypes.InitImage, out Image grokInitImg) && grokInitImg?.RawData is not null;
             return hasGrokInputImage ? "https://api.x.ai/v1/images/edits" : baseUrl;

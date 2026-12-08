@@ -42,7 +42,7 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
   - OpenAI (GPT Image 2.6 Sunburst/Flare, GPT Image 2.5 Sunburst/Flare, GPT Image 2 - deprecated, shuts down Feb 10, 2027)
   - Ideogram (V1, V2, V2 Turbo, V2A, V3, V4)
   - Black Forest Labs (FLUX Pro, Ultra, Dev, Kontext Pro/Max, FLUX 2 Pro/Max/Flex/Klein, FLUX 3.1, FLUX 3, FLUX 3 Klein, FLUX 3 Video)
-  - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok 2 Image)
+  - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok 2 Image; Grok Imagine Video 1.5, 1.5 Lite, 1.0 direct from xAI)
   - Google (Gemini 2.5 Flash Image, Gemini 3.1 Flash Image, Gemini 3.1 Flash Lite Image, Gemini Nano Banana 2.1, Gemini 3 Pro Image)
   - Fal.ai (149 models -- image, video, and utility -- via a single API key)
 * Provider-specific parameter controls that show/hide automatically per model
@@ -168,7 +168,7 @@ Parameters are shown/hidden automatically based on which model you select.
 * **OpenAI:** Image Size, Quality, Background (GPT Image), Output Format, Moderation, Output Compression. GPT Image 2 supports up to 2K resolution.
 * **Ideogram:** Aspect Ratio, Style Type, Magic Prompt, Rendering Speed, Image Remix Weight, Color Theme, Negative Prompt, Image Prompt (for editing)
 * **Black Forest Labs:** Width, Height, Guidance, Steps, Prompt Enhancement, Raw Mode, Init Image, Safety Filter Level, Output Format
-* **Grok:** Aspect Ratio, Output Resolution
+* **Grok:** Aspect Ratio, Output Resolution; video: Duration, Aspect Ratio, Resolution, Generate Audio, Init Image (image-to-video)
 * **Google:** Aspect Ratio, Image Resolution (Gemini 3)
 * **Fal.ai Image:** Image Size, Aspect Ratio, Resolution, Guidance Scale, Inference Steps, Seed, Output Format, Safety Checker, Negative Prompt, Recraft Style
 * **Fal.ai Video:** Each video model family has its own parameter set with model-specific Duration, Aspect Ratio, Resolution, Generate Audio, and Negative Prompt options. Supported families: Seedance 2.0, Seedance 1.0, Kling, Veo, MiniMax, and generic (Wan, PixVerse, etc.)

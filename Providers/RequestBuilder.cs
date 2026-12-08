@@ -561,8 +561,85 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
 
 public sealed class GrokRequestBuilder : BaseRequestBuilder
 {
+    /// <summary>Video jobs are asynchronous: start at /v1/videos/generations, then poll /v1/videos/{request_id}.</summary>
+    public const string VideoGenerationUrl = "https://api.x.ai/v1/videos/generations";
+    private const string VideoPollUrl = "https://api.x.ai/v1/videos/";
+
+    private static JObject BuildVideoRequest(T2IParamInput input, ModelDefinition model)
+    {
+        JObject request = new()
+        {
+            ["model"] = model.Id,
+            ["prompt"] = input.Get(T2IParamTypes.Prompt)
+        };
+        bool hasImage = input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null;
+        if (hasImage)
+        {
+            // Image-to-video: the image becomes the first frame and fixes the aspect ratio
+            request["image"] = new JObject { ["url"] = $"data:image/png;base64,{Convert.ToBase64String(initImg.RawData)}" };
+        }
+        else if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_GrokVideo, out string aspect) && !string.IsNullOrEmpty(aspect))
+        {
+            request["aspect_ratio"] = aspect;
+        }
+        if (input.TryGet(SwarmUIAPIBackends.DurationParam_GrokVideo, out string duration) && int.TryParse(duration, out int seconds))
+        {
+            request["duration"] = Math.Clamp(seconds, 1, 15);
+        }
+        if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_GrokVideo, out string resolution) && !string.IsNullOrEmpty(resolution))
+        {
+            // The original grok-imagine-video model tops out at 720p
+            request["resolution"] = resolution == "1080p" && model.ExtraFlags.Contains("grok_video_720") ? "720p" : resolution;
+        }
+        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_GrokVideo, out bool audio) && !audio)
+        {
+            request["generate_audio"] = false;
+        }
+        return request;
+    }
+
+    private async Task<byte[]> PollVideo(string requestId, string apiKey)
+    {
+        // Videos take minutes: 5-second polls for up to 20 minutes
+        const int maxAttempts = 240;
+        const int delayMs = 5000;
+        for (int i = 0; i < maxAttempts; i++)
+        {
+            await Task.Delay(delayMs);
+            using HttpRequestMessage poll = new(HttpMethod.Get, VideoPollUrl + Uri.EscapeDataString(requestId));
+            poll.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+            HttpResponseMessage pollResponse = await HttpClient.SendAsync(poll);
+            string content = await pollResponse.Content.ReadAsStringAsync();
+            if (!pollResponse.IsSuccessStatusCode)
+            {
+                throw new Exception($"Grok video poll failed ({(int)pollResponse.StatusCode}): {content}");
+            }
+            JObject result = JObject.Parse(content);
+            string status = result["status"]?.ToString();
+            Logs.Verbose($"[Grok] Video poll status: {status}");
+            if (status is "done")
+            {
+                string url = result["video"]?["url"]?.ToString();
+                if (string.IsNullOrEmpty(url))
+                {
+                    throw new Exception($"Grok video finished without a URL (it may have been blocked by moderation). Result: {result}");
+                }
+                return await DownloadImageFromUrl(url);
+            }
+            if (status is "failed" or "expired")
+            {
+                throw new Exception($"Grok video generation {status}: {result}");
+            }
+        }
+        throw new Exception($"Grok video generation timed out after {maxAttempts * delayMs / 1000} seconds");
+    }
+
     public override JObject BuildRequest(T2IParamInput input, ModelDefinition model, ProviderDefinition provider)
     {
+        if (model.Modality == ModelModality.Video)
+        {
+            return BuildVideoRequest(input, model);
+        }
         JObject request = new()
         {
             ["prompt"] = input.Get(T2IParamTypes.Prompt),
@@ -585,6 +662,15 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
 
     public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
     {
+        string requestId = response["request_id"]?.ToString();
+        if (!string.IsNullOrEmpty(requestId))
+        {
+            if (string.IsNullOrEmpty(apiKey))
+            {
+                throw new Exception("Grok video polling needs an API key.");
+            }
+            return [await PollVideo(requestId, apiKey)];
+        }
         JArray data = response["data"] as JArray;
         if (data is null || data.Count is 0)
         {
