@@ -11,16 +11,12 @@ using Hartsy.Extensions.APIBackends.Providers;
 
 namespace Hartsy.Extensions.APIBackends;
 
-/// <summary>Initializes and manages API providers using the modular factory pattern.</summary>
 public class APIProviderInit
 {
-    /// <summary>Shared HttpClient for all API requests.</summary>
     public static readonly HttpClient HttpClient = NetworkBackendUtils.MakeHttpClient();
 
-    /// <summary>Dictionary of available providers by ID.</summary>
     public Dictionary<string, APIProviderMetadata> Providers { get; private set; }
 
-    /// <summary>Provider definitions for type-safe access.</summary>
     public IReadOnlyDictionary<string, ProviderDefinition> ProviderDefs { get; private set; }
 
     public APIProviderInit()
@@ -28,7 +24,6 @@ public class APIProviderInit
         InitializeProviders();
     }
 
-    /// <summary>Initializes all API providers from definitions.</summary>
     public void InitializeProviders()
     {
         Providers = [];
@@ -50,7 +45,6 @@ public class APIProviderInit
         ProviderDefs = defs;
     }
 
-    /// <summary>Creates APIProviderMetadata from a ProviderDefinition.</summary>
     private static APIProviderMetadata CreateProviderMetadata(ProviderDefinition providerDef)
     {
         Dictionary<string, T2IModel> models = ModelFactory.CreateAllModels(providerDef);
@@ -77,7 +71,6 @@ public class APIProviderInit
         };
     }
 
-    /// <summary>Finds the ModelDefinition for a given model name.</summary>
     private static ModelDefinition FindModelDefinition(ProviderDefinition provider, string fullModelName)
     {
         string normalized = fullModelName;
@@ -102,14 +95,12 @@ public class APIProviderInit
         throw new Exception($"No model definition found for '{fullModelName}' in provider '{provider.Name}'");
     }
 
-    /// <summary>Gets the endpoint URL for a specific model and input.</summary>
     public static string GetEndpointUrl(ProviderDefinition provider, ModelDefinition model, T2IParamInput input)
     {
         IRequestBuilder builder = RequestBuilderFactory.GetBuilder(provider.Id);
         return builder.GetEndpointUrl(model, provider, input);
     }
 
-    /// <summary>Adds authentication headers to a request.</summary>
     public static void AddAuthHeaders(HttpRequestMessage request, string apiKey, ProviderDefinition provider)
     {
         IRequestBuilder builder = RequestBuilderFactory.GetBuilder(provider.Id);

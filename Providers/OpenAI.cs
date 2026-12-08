@@ -2,7 +2,6 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-/// <summary>OpenAI API provider for GPT Image models.</summary>
 public sealed class OpenAIProvider : IProviderSource
 {
     public static OpenAIProvider Instance { get; } = new();

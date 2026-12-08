@@ -19,16 +19,13 @@ using SwarmUI.WebAPI;
 
 namespace Hartsy.Extensions.APIBackends.Backends;
 
-/// <summary>A dynamic backend that supports multiple API providers for image generation.</summary>
 public class DynamicAPIBackend : APIAbstractBackend
 {
-    /// <summary>Static constructor to register our model provider with ModelsAPI</summary>
     static DynamicAPIBackend()
     {
         ModelsAPI.ExtraModelProviders["dynamic_api_backends"] = GetApiModels;
     }
 
-    /// <summary>Static method to provide API models from all DynamicAPIBackend instances</summary>
     private static Dictionary<string, JObject> GetApiModels(string subtype)
     {
         IEnumerable<DynamicAPIBackend> apiBackends = Program.Backends.RunningBackendsOfType<DynamicAPIBackend>().Where(b => b.RemoteModels != null);
@@ -46,12 +43,9 @@ public class DynamicAPIBackend : APIAbstractBackend
             Logs.Verbose($"[DynamicAPIBackend] Returned {result.Count} models for subtype: {subtype}");
             return result;
         }
-        // TODO: Handle other subtypes if needed (e.g., "TextualInversion", "Lora", etc.)
-        // For other subtypes, return an empty dictionary for now
         return [];
     }
 
-    /// <summary>Settings for the dynamic API backend.</summary>
     public class DynamicAPISettings : AutoConfiguration
     {
         [ConfigComment("Enable Black Forest Labs (Flux) API models.")]
@@ -76,7 +70,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         public string CustomBaseUrl = "";
     }
 
-    /// <summary>Maps setting properties to provider IDs.</summary>
     private static readonly Dictionary<string, Func<DynamicAPISettings, bool>> ProviderSettingsMap = new()
     {
         ["bfl_api"] = s => s.EnableBlackForest,
@@ -87,7 +80,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         ["fal_api"] = s => s.EnableFal
     };
 
-    /// <summary>Gets the list of currently enabled provider IDs based on settings.</summary>
     private List<string> GetEnabledProviderIds()
     {
         List<string> enabled = new();
@@ -103,28 +95,20 @@ public class DynamicAPIBackend : APIAbstractBackend
         return enabled;
     }
 
-    /// <summary>Current backend settings</summary>
     public DynamicAPISettings Settings => SettingsRaw as DynamicAPISettings;
 
-    /// <summary>Gets the active provider metadata based on the model being used for generation.</summary>
     protected override APIProviderMetadata ActiveProvider => _currentGenerationProvider;
 
-    /// <summary>Stores the provider being used for the current generation request.</summary>
     private APIProviderMetadata _currentGenerationProvider;
 
-    /// <summary>Gets the custom base URL if specified</summary>
     protected override string CustomBaseUrl => Settings.CustomBaseUrl;
 
-    /// <summary>Gets the supported features for this backend</summary>
     public override IEnumerable<string> SupportedFeatures => SupportedFeatureSet;
 
-    /// <summary>Dictionary of remote models this backend provides, by type</summary>
     public Dictionary<string, Dictionary<string, JObject>> RemoteModels { get; set; } = new Dictionary<string, Dictionary<string, JObject>>();
 
-    /// <summary>Collection of all registered models, keyed by model name</summary>
     private Dictionary<string, T2IModel> RegisteredApiModels { get; set; } = new Dictionary<string, T2IModel>();
 
-    /// <summary>Constructor</summary>
     public DynamicAPIBackend()
     {
         SettingsRaw = new DynamicAPISettings();
@@ -175,7 +159,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         return lower.Contains("/v_4") || lower.Contains("/v4") || lower.Contains("v_4") || lower.Contains("v4");
     }
 
-    /// <summary>Determines the provider ID from a model name.</summary>
     private string GetProviderIdFromModel(string modelName)
     {
         if (modelName.StartsWith("API Models/BFL/")) return "bfl_api";
@@ -187,7 +170,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         return null;
     }
 
-    /// <summary>Sets the current provider based on the model being used.</summary>
     private void SetCurrentProviderFromModel(T2IParamInput input)
     {
         string modelName = input.Get(T2IParamTypes.Model)?.Name;
@@ -212,7 +194,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         throw new Exception($"Unknown provider for model: {CurrentModelName}");
     }
 
-    /// <summary>Get the base URL for the API request</summary>
     protected override string GetBaseUrl(T2IParamInput input)
     {
         SetCurrentProviderFromModel(input);
@@ -292,7 +273,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         return baseUrl;
     }
 
-    /// <summary>Create an HTTP request for the specified API</summary>
     protected override HttpRequestMessage CreateHttpRequest(string baseUrl, JObject requestBody, T2IParamInput input)
     {
         HttpRequestMessage request = new(HttpMethod.Post, baseUrl);
@@ -341,7 +321,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         return request;
     }
 
-    /// <summary>Gets the API key for the current provider from the user session.</summary>
     protected override string GetApiKey(T2IParamInput input)
     {
         string providerId = GetProviderIdFromModel(CurrentModelName);
@@ -349,7 +328,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         return apiKey ?? "";
     }
 
-    /// <summary>Adds the appropriate authentication header for the provider.</summary>
     private static void AddAuthHeader(HttpRequestMessage request, string providerId, string apiKey)
     {
         switch (providerId)
@@ -372,7 +350,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
     }
 
-    /// <summary>Validates API keys for all enabled providers using the local user.</summary>
     protected bool ValidateApiKeysForEnabledProviders(List<string> enabledProviders)
     {
         User user = Program.Sessions.GetUser(SessionHandler.LocalUserID);
@@ -395,7 +372,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         return true;
     }
 
-    /// <summary>Initializes this backend, setting up client and configuration.</summary>
     public override async Task Init()
     {
         Status = BackendStatus.LOADING;
@@ -442,7 +418,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
     }
 
-    /// <summary>Registers models for a specific provider.</summary>
     private async Task RegisterModelsForProvider(APIProviderMetadata provider)
     {
         Logs.Debug($"[DynamicAPIBackend] RegisterModelsForProvider called for {provider.Name}, provider.Models.Count = {provider.Models?.Count ?? 0}");
@@ -583,7 +558,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
     }
 
-    /// <summary>Shutdown the backend</summary>
     public override async Task Shutdown()
     {
         Logs.Verbose($"[APIBackend] {GetType().Name} - Shutting down backend");

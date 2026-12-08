@@ -3,7 +3,6 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-/// <summary>Fal.ai API provider for a wide variety of image and video generation models.</summary>
 public sealed class FalProvider : IProviderSource
 {
     public static FalProvider Instance { get; } = new();
@@ -969,7 +968,6 @@ public sealed class FalProvider : IProviderSource
 
     private static IEnumerable<ModelDefinition> SeedanceVideoModels =>
     [
-        // === Seedance 2.0 ===
         ModelDefinitionBuilder.Create()
             .WithId("ByteDance/seedance-2.0-t2v")
             .WithEndpointOverride("bytedance/seedance-2.0/text-to-video")
@@ -1144,7 +1142,6 @@ public sealed class FalProvider : IProviderSource
             .WithInitImage()
             .WithExtraFlags("fal_seedance_ref_params")
             .Build(),
-        // === Seedance 1.0 ===
         ModelDefinitionBuilder.Create()
             .WithId("ByteDance/seedance-1.0-pro-t2v")
             .WithEndpointOverride("fal-ai/bytedance/seedance/v1/pro/text-to-video")

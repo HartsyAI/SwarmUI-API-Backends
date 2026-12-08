@@ -8,7 +8,6 @@ namespace Hartsy.Extensions.APIBackends.Models;
 /// so the UI can no longer offer a param the request builder ignores (or vice versa).</summary>
 public static class ModelCapabilities
 {
-    /// <summary>Feature flags each param family turns on.</summary>
     private static readonly Dictionary<string, string[]> FamilyFlags = new()
     {
         ["image.standard"] = ["fal_img_size", "fal_img_common", "fal_t2i_params"],
@@ -46,9 +45,7 @@ public static class ModelCapabilities
         ["video.kling4_i2v"] = ["fal_kling_video_params"],
         ["video.veo"] = ["fal_veo_video_params"],
         ["video.veo_ref"] = ["fal_veo_video_params", "fal_ref_images"],
-        ["video.luma"] = ["fal_luma_video_params"],
         ["video.minimax"] = ["fal_minimax_video_params"],
-        ["video.hunyuan"] = ["fal_hunyuan_video_params"],
         ["video.seedance1"] = ["fal_seedance1_video_params"],
         ["video.seedance2"] = ["fal_seedance2_video_params", "fal_seedance2_duration"],
         // Per-family video enums, verified against fal's published schemas 2026-08-12.
@@ -57,9 +54,6 @@ public static class ModelCapabilities
         ["video.ltx2"] = ["fal_ltx2_params", "fal_video_audio", "fal_video_negative"],
         ["video.ltx13b"] = ["fal_ltx13b_params", "fal_video_negative"],
         ["video.vidu"] = ["fal_vidu_params", "fal_video_audio"],
-        ["video.pika"] = ["fal_pika_params", "fal_video_negative"],
-        ["video.kandinsky"] = ["fal_kandinsky_params"],
-        ["video.cogvideox"] = ["fal_video_negative"],
         ["video.wan25"] = ["fal_wan25_params", "fal_wan_audio", "fal_wan_expansion", "fal_video_negative"],
         ["video.wan26"] = ["fal_wan26_params", "fal_wan2x_resolution", "fal_wan_audio", "fal_wan_expansion", "fal_wan_multishot", "fal_video_negative"],
         ["video.wan27"] = ["fal_wan27_params", "fal_wan27_aspect", "fal_wan2x_resolution", "fal_wan_audio", "fal_wan_expansion", "fal_video_negative"],
@@ -80,7 +74,6 @@ public static class ModelCapabilities
         ["video.h3_i2v"] = ["fal_h3_params", "fal_prompt_expansion", "fal_end_image_url"],
         ["video.h3_ref"] = ["fal_h3_params", "fal_h3_ref_aspect", "fal_prompt_expansion", "fal_ref_images", "fal_ref_videos", "fal_ref_audio"],
         ["video.grok"] = ["fal_video_params", "fal_video_audio", "fal_video_negative"],
-        // Dec 2026 lines. Audio, negative prompt, prompt expansion and last frame reuse the shared flags.
         ["video.wan3"] = ["fal_wan3_params", "fal_video_audio", "fal_prompt_expansion"],
         ["video.wan3_i2v"] = ["fal_wan3_params", "fal_video_audio", "fal_prompt_expansion", "fal_end_image_url"],
         ["video.vidu4"] = ["fal_vidu4_params"],
@@ -104,7 +97,6 @@ public static class ModelCapabilities
         ["video.kling4_ref"] = ["fal_kling_video_params", "fal_ref_images", "fal_ref_videos"],
         ["video.vidu4_ref"] = ["fal_vidu4_params", "fal_vidu4_aspect", "fal_video_audio", "fal_ref_images", "fal_ref_audio"],
         ["video.omni_ref"] = ["fal_omni_params", "fal_ref_images", "fal_ref_videos"],
-        // Dec 2026 image lines.
         ["image.flux2_fast"] = ["fal_img_size", "fal_img_format", "fal_img_safety", "fal_prompt_expansion"],
         ["image.flux2_fast_edit"] = ["fal_flux2_edit_params", "fal_img_format", "fal_img_safety", "fal_prompt_expansion"],
         ["image.krea3"] = ["fal_flux2_edit_params", "fal_img_format", "fal_img_safety", "fal_krea3_params"],
@@ -148,10 +140,8 @@ public static class ModelCapabilities
         "image.flux2_fast", "image.flux2_fast_edit", "image.muse", "image.h3img", "image.h3img_edit"
     ];
 
-    /// <summary>Whether one call to this model can return more than one image.</summary>
     public static bool SupportsBatch(ModelDefinition model) => BatchCapableFamilies.Contains(model.Family);
 
-    /// <summary>All flags a model activates: its family's, its own declared flag, and any extras.</summary>
     public static List<string> FlagsFor(ModelDefinition model)
     {
         List<string> flags = [];
@@ -181,7 +171,6 @@ public static class ModelCapabilities
         return [.. flags.Distinct()];
     }
 
-    /// <summary>Whether every declared family is known. Returns the offending families, empty if all valid.</summary>
     public static List<string> UnknownFamilies(IEnumerable<ModelDefinition> models)
     {
         List<string> bad = [];
@@ -195,8 +184,6 @@ public static class ModelCapabilities
         return bad;
     }
 
-    /// <summary>Builds the capability map the browser uses to decide param visibility,
-    /// replacing the model-name pattern matching that used to live in api-backends.js.</summary>
     public static JObject BuildClientMap()
     {
         JObject models = [];

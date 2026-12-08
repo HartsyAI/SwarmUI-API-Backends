@@ -3,7 +3,6 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-/// <summary>Black Forest Labs API provider for FLUX models.</summary>
 public sealed class BlackForestLabsProvider : IProviderSource
 {
     public static BlackForestLabsProvider Instance { get; } = new();

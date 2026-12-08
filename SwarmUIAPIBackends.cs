@@ -9,7 +9,6 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends;
 
-/// <summary>Permissions for the APIBackends extension.</summary>
 public static class APIBackendsPermissions
 {
     public static readonly PermInfoGroup APIBackendsPermGroup = new("APIBackends", "Permissions related to API-based image generation backends.");
@@ -22,7 +21,6 @@ public static class APIBackendsPermissions
     public static readonly PermInfo PermViewCapabilities = Permissions.Register(new("view_api_model_capabilities", "View API Model Capabilities", "Allows reading the API model capability map that drives parameter visibility.", PermissionDefault.GUEST, APIBackendsPermGroup));
 }
 
-/// <summary>Extension that adds support for various API-based image generation services.</summary>
 public class SwarmUIAPIBackends : Extension
 {
     public static T2IParamGroup OpenAIParamGroup;
@@ -38,17 +36,14 @@ public class SwarmUIAPIBackends : Extension
     public static T2IParamGroup BlackForestGeneralGroup;
     public static T2IParamGroup BlackForestAdvancedGroup;
 
-    // OpenAI Parameters
     public static T2IRegisteredParam<string> SizeParam_GPTImage2;
 
-    // GPT Image 1 Parameters
     public static T2IRegisteredParam<string> QualityParam_GPTImage1, ComplexityParam_GPTImage;
     public static T2IRegisteredParam<string> BackgroundParam_GPTImage1;
     public static T2IRegisteredParam<string> ModerationParam_GPTImage1;
     public static T2IRegisteredParam<string> OutputFormatParam_GPTImage1;
     public static T2IRegisteredParam<int> OutputCompressionParam_GPTImage1;
 
-    // Ideogram Parameters
     public static T2IRegisteredParam<string> StyleParam_Ideogram;
     public static T2IRegisteredParam<string> MagicPromptParam_Ideogram;
     public static T2IRegisteredParam<string> RenderingSpeedParam_Ideogram;
@@ -61,8 +56,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> BackgroundParam_Ideogram46;
 
     public static T2IRegisteredParam<string> ColorPaletteParam_Ideogram;
-    public static T2IRegisteredParam<Image> ImagePromptParam_Ideogram;
-    public static T2IRegisteredParam<Image> ImageMaskPromptParam_Ideogram;
     public static T2IRegisteredParam<string> AspectRatioParam_Ideogram;
     public static T2IRegisteredParam<string> StyleTypeParam_Ideogram => StyleParam_Ideogram;
     public static T2IRegisteredParam<string> NegativePromptParam_Ideogram => T2IParamTypes.NegativePrompt;
@@ -70,7 +63,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<Image> InitImageParam_Ideogram => T2IParamTypes.InitImage;
     public static T2IRegisteredParam<Image> MaskImageParam_Ideogram => T2IParamTypes.MaskImage;
 
-    // Black Forest Labs API Parameters
     public static T2IRegisteredParam<double> GuidanceParam_BlackForest;
     public static T2IRegisteredParam<int> SafetyParam_BlackForest;
     public static T2IRegisteredParam<bool> PromptEnhanceParam_BlackForest;
@@ -87,20 +79,15 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<long> SeedParam_BlackForest => T2IParamTypes.Seed;
     public static T2IRegisteredParam<int> StepsParam_BlackForest => T2IParamTypes.Steps;
 
-    // Grok Parameters
     public static T2IRegisteredParam<string> AspectRatioParam_Grok;
     public static T2IRegisteredParam<string> ResolutionParam_Grok;
     public static T2IRegisteredParam<string> DurationParam_GrokVideo, AspectRatioParam_GrokVideo, ResolutionParam_GrokVideo;
     public static T2IRegisteredParam<bool> GenerateAudioParam_GrokVideo;
     public static T2IRegisteredParam<string> VoicesParam_GrokVideo, LastFrameParam_GrokVideo, ExtendDurationParam_GrokVideo;
-    public static T2IRegisteredParam<Image> InitImageParam_Grok => T2IParamTypes.InitImage;
 
-    // Google Parameters
     public static T2IRegisteredParam<string> AspectRatioParam_Google, BackgroundParam_Google;
     public static T2IRegisteredParam<string> ImageSizeParam_GoogleGemini3;
-    public static T2IRegisteredParam<Image> InitImageParam_Google => T2IParamTypes.InitImage;
 
-    // Fal.ai Text-to-Image Parameters (standard models: FLUX dev/schnell/pro, SD, HiDream, Qwen, Sana, etc.)
     public static T2IRegisteredParam<string> ImageSizeParam_Fal;
     public static T2IRegisteredParam<long> SeedParam_Fal => T2IParamTypes.Seed;
     public static T2IRegisteredParam<double> GuidanceScaleParam_Fal => T2IParamTypes.CFGScale;
@@ -108,7 +95,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> OutputFormatParam_Fal;
     public static T2IRegisteredParam<bool> SafetyCheckerParam_Fal;
 
-    // Fal.ai Aspect Ratio Image Parameters (FLUX Ultra, Kling Image, Nano Banana)
     public static T2IRegisteredParam<string> AspectRatioParam_FalImage;
     public static T2IRegisteredParam<string> ResolutionParam_FalImage;
     public static T2IRegisteredParam<string> OutputFormatParam_FalAspect;
@@ -116,51 +102,32 @@ public class SwarmUIAPIBackends : Extension
     // Fal.ai Negative Prompt — aliased to core NegativePrompt (same as SeedParam_Fal => T2IParamTypes.Seed)
     public static T2IRegisteredParam<string> NegativePromptParam_FalImage => T2IParamTypes.NegativePrompt;
 
-    // Fal.ai Recraft Parameters
     public static T2IRegisteredParam<string> StyleParam_Recraft;
 
-    // Fal.ai Image-to-Image / Edit Parameters — aliased to core InitImage
-    public static T2IRegisteredParam<Image> ImagePromptParam_Fal => T2IParamTypes.InitImage;
-
-    // Fal.ai Video Parameters (generic - used by models without specific params)
     public static T2IRegisteredParam<string> DurationParam_FalVideo;
     public static T2IRegisteredParam<string> AspectRatioParam_FalVideo;
     public static T2IRegisteredParam<string> ResolutionParam_FalVideo;
     public static T2IRegisteredParam<bool> GenerateAudioParam_FalVideo;
     public static T2IRegisteredParam<string> NegativePromptParam_FalVideo;
 
-    // Kling-specific video parameters (duration: 3-15; aspect: 16:9,9:16,1:1; audio; negative; NO resolution)
     public static T2IRegisteredParam<string> DurationParam_Kling;
     public static T2IRegisteredParam<string> AspectRatioParam_Kling;
     public static T2IRegisteredParam<bool> GenerateAudioParam_Kling;
     public static T2IRegisteredParam<string> NegativePromptParam_Kling;
 
-    // Veo-specific video parameters (duration: 4s,6s,8s; aspect: 16:9,9:16; resolution: 720p,1080p; audio; negative; seed)
     public static T2IRegisteredParam<string> DurationParam_Veo;
     public static T2IRegisteredParam<string> AspectRatioParam_Veo;
     public static T2IRegisteredParam<string> ResolutionParam_Veo;
     public static T2IRegisteredParam<bool> GenerateAudioParam_Veo;
     public static T2IRegisteredParam<string> NegativePromptParam_Veo;
 
-    // Luma-specific video parameters (duration: 5s,9s; aspect: many; resolution: 540p,720p,1080p; NO audio/negative)
-    public static T2IRegisteredParam<string> DurationParam_Luma;
-    public static T2IRegisteredParam<string> AspectRatioParam_Luma;
-    public static T2IRegisteredParam<string> ResolutionParam_Luma;
-
-    // MiniMax-specific video parameters (duration: 6,10 only; NO aspect/resolution/audio/negative)
     public static T2IRegisteredParam<string> DurationParam_MiniMax;
 
-    // Hunyuan-specific video parameters (NO duration; aspect: 16:9,9:16; resolution: 480p,580p,720p; seed)
-    public static T2IRegisteredParam<string> AspectRatioParam_Hunyuan;
-    public static T2IRegisteredParam<string> ResolutionParam_Hunyuan;
-
-    // Seedance 2.0 video params (duration: auto/4-15; aspect: many incl auto; resolution: 480p/720p; audio; seed via SeedParam_Fal)
     public static T2IRegisteredParam<string> DurationParam_Seedance2;
     public static T2IRegisteredParam<string> AspectRatioParam_Seedance2;
     public static T2IRegisteredParam<string> ResolutionParam_Seedance2;
     public static T2IRegisteredParam<bool> GenerateAudioParam_Seedance2;
 
-    // Seedance 1.0 video params (duration: 2-12; aspect: no auto; resolution: 480p/720p/1080p; camera_fixed)
     public static T2IRegisteredParam<string> DurationParam_Seedance1;
     public static T2IRegisteredParam<string> AspectRatioParam_Seedance1;
     public static T2IRegisteredParam<string> ResolutionParam_Seedance1;
@@ -173,8 +140,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> DurationParam_Ltx2;
     public static T2IRegisteredParam<string> DurationParam_Ltx13b, AspectRatioParam_Ltx13b, ResolutionParam_Ltx13b;
     public static T2IRegisteredParam<string> DurationParam_Vidu, AspectRatioParam_Vidu, ResolutionParam_Vidu;
-    public static T2IRegisteredParam<string> DurationParam_Pika, AspectRatioParam_Pika, ResolutionParam_Pika;
-    public static T2IRegisteredParam<string> DurationParam_Kandinsky, ResolutionParam_Kandinsky;
 
     // Wan 2.5/2.6/2.7. Duration and resolution enums differ per version, so each gets its own param.
     public static T2IRegisteredParam<string> DurationParam_Wan25, AspectRatioParam_Wan25, ResolutionParam_Wan25;
@@ -193,7 +158,6 @@ public class SwarmUIAPIBackends : Extension
 
     // FLUX 3 video. No seed input; safety tolerance replaces the usual negative prompt.
     public static T2IRegisteredParam<string> DurationParam_Flux3, ResolutionParam_Flux3, AspectRatioParam_Flux3;
-    // Dec 2026 fal video lines: Wan 3.0, Vidu Q4, PixVerse C1/V6 Max, LTX 2.5, Luma Ray 3.2, Kandinsky 6, H3 Max, Gemini Omni
     public static T2IRegisteredParam<string> DurationParam_Wan3, AspectRatioParam_Wan3, ResolutionParam_Wan3;
     public static T2IRegisteredParam<string> DurationParam_Vidu4, ResolutionParam_Vidu4;
     public static T2IRegisteredParam<string> DurationParam_PixVerse6, AspectRatioParam_PixVerse6, ResolutionParam_PixVerse6;
@@ -220,7 +184,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<int> SafetyToleranceParam_NB2;
     public static T2IRegisteredParam<bool> WebSearchParam_NB2;
 
-    // Fal utility params (upscalers, background removal, face restoration)
     public static T2IRegisteredParam<double> UpscaleFactorParam_FalUtility;
     public static T2IRegisteredParam<string> VideoUrlParam_FalUtility;
 
@@ -260,7 +223,6 @@ public class SwarmUIAPIBackends : Extension
             GetValues: _ => ["auto///Auto (Recommended)", "1024x1024///Square (1K)", "1536x1024///Landscape (1.5K)", "1024x1536///Portrait (1.5K)", "2048x2048///Square (2K)", "2048x1152///Wide Landscape (2K)", "1152x2048///Tall Portrait (2K)"],
             OrderPriority: -10, Group: T2IParamTypes.GroupResolution, FeatureFlag: "gpt-image-2_params"));
 
-        // gpt-image-1 parameters
         QualityParam_GPTImage1 = T2IParamTypes.Register<string>(new("Quality",
             "Controls the quality of the generated image.\n" +
             "'Auto' - Automatically selects the best quality for the given model\n" +
@@ -311,7 +273,6 @@ public class SwarmUIAPIBackends : Extension
             "100", Min: 0, Max: 100, ViewType: ParamViewType.SLIDER,
             OrderPriority: -4, Group: GPTImage1Group, FeatureFlag: "gpt_image_params"));
 
-        // Ideogram Parameters
         StyleParam_Ideogram = T2IParamTypes.Register<string>(new("Generation Style",
             "Determines the artistic approach for image creation (V2+ models only):\n" +
             "'Auto' - Automatically selects style based on prompt\n" +
@@ -332,7 +293,6 @@ public class SwarmUIAPIBackends : Extension
             "1:1", GetValues: _ => ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
             OrderPriority: -9, Group: IdeogramGeneralGroup, FeatureFlag: "ideogram_aspect"));
 
-        // Advanced Parameters
         MagicPromptParam_Ideogram = T2IParamTypes.Register<string>(new("Magic Prompt Enhancement",
             "Controls Ideogram's prompt optimization system:\n" +
             "'Auto' - Let the system decide when to enhance prompts\n" +
@@ -349,7 +309,6 @@ public class SwarmUIAPIBackends : Extension
             "DEFAULT", GetValues: _ => ["DEFAULT///Default (Standard Quality)", "TURBO///Turbo (Faster)"],
             OrderPriority: -6, Group: IdeogramAdvancedGroup, FeatureFlag: "ideogram_v3_params"));
 
-        // Flash is not yet supported by the API (check docs) 
         RenderingSpeedParam_IdeogramV4 = T2IParamTypes.Register<string>(new("Ideogram V4 Rendering Speed",
             "Controls the speed/quality tradeoff for Ideogram V4 generation:\n" +
             "'Turbo' - Fastest generation\n" +
@@ -415,7 +374,6 @@ public class SwarmUIAPIBackends : Extension
             ],
             OrderPriority: -3, Group: IdeogramGeneralGroup, FeatureFlag: "ideogram_style"));
 
-        // Black Forest Labs API Parameters
         GuidanceParam_BlackForest = T2IParamTypes.Register<double>(new("Prompt Guidance",
             "Controls how strictly the generation follows the prompt (Flux Dev and Flux 2 Flex).\n" +
             "Default 3.0 for balanced results.\n" +
@@ -470,7 +428,6 @@ public class SwarmUIAPIBackends : Extension
             "jpeg", GetValues: _ => ["jpeg///JPEG (Smaller)", "png///PNG (Lossless)"],
             OrderPriority: 0, Group: BlackForestAdvancedGroup, FeatureFlag: "bfl_api"));
 
-        // Grok Parameters
         AspectRatioParam_Grok = T2IParamTypes.Register<string>(new("Grok Aspect Ratio",
             "Sets the aspect ratio for the generated image.\n" +
             "'Auto' lets the model choose the best ratio for your prompt.",
@@ -523,7 +480,6 @@ public class SwarmUIAPIBackends : Extension
             GetValues: _ => [.. Enumerable.Range(2, 9).Select(i => $"{i}///{i} seconds")],
             OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_extend_params"));
 
-        // Google Parameters
         AspectRatioParam_Google = T2IParamTypes.Register<string>(new("Google Aspect Ratio",
             "Sets the aspect ratio for the generated image.",
             "1:1", GetValues: _ => ["1:1///Square (1:1)", "16:9///Landscape (16:9)", "9:16///Portrait (9:16)", "4:3///Landscape (4:3)", "3:4///Portrait (3:4)",
@@ -552,7 +508,6 @@ public class SwarmUIAPIBackends : Extension
             ],
             OrderPriority: -6, Group: GoogleImagenGroup, FeatureFlag: "google_gemini3_params"));
 
-        // Fal.ai Text-to-Image Parameters
         ImageSizeParam_Fal = T2IParamTypes.Register<string>(new("Image Size",
             "Controls the dimensions of the generated image:\n" +
             "Square HD: 1024x1024 high definition\n" +
@@ -585,7 +540,6 @@ public class SwarmUIAPIBackends : Extension
             "jpeg", GetValues: _ => ["jpeg///JPEG (Smaller)", "png///PNG (Lossless)"],
             OrderPriority: -2, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_img_format"));
 
-        // Fal.ai Aspect Ratio Image Parameters (FLUX Ultra, Kling Image, Nano Banana)
         AspectRatioParam_FalImage = T2IParamTypes.Register<string>(new("Image Aspect Ratio",
             "Aspect ratio for models that use aspect ratio instead of image size.\n" +
             "16:9: Widescreen, 9:16: Portrait, 1:1: Square, etc.",
@@ -620,7 +574,6 @@ public class SwarmUIAPIBackends : Extension
             "png", GetValues: _ => ["jpeg///JPEG", "png///PNG", "webp///WebP"],
             OrderPriority: -2, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_aspect_format"));
 
-        // Fal.ai Recraft Parameters
         StyleParam_Recraft = T2IParamTypes.Register<string>(new("Recraft Style",
             "The visual style for Recraft V3 image generation.\n" +
             "Choose a base style category. Sub-styles available via API.",
@@ -646,9 +599,6 @@ public class SwarmUIAPIBackends : Extension
             ],
             OrderPriority: -8, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_recraft_params"));
 
-        // ImagePromptParam_Fal => T2IParamTypes.InitImage (aliased, no registration needed)
-
-        // Fal.ai Video Parameters
         // Grok Imagine Video keeps the original general-purpose set.
         DurationParam_FalVideo = T2IParamTypes.Register<string>(new("Video Duration",
             "Length of the generated video in seconds.",
@@ -677,7 +627,6 @@ public class SwarmUIAPIBackends : Extension
             "Describe what you don't want in the generated video.",
             "", OrderPriority: -5, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_video_negative"));
 
-        // ===== PER-FAMILY VIDEO ENUMS =====
         // Each fal model line accepts a different enum. GetValues cannot see the selected model (it takes a
         // Session), so narrowing has to be done with one param per family - otherwise users can pick a value
         // the model rejects with a 422 (Wan 2.2 caps at 720p, Kandinsky uses 512P/1024P, etc).
@@ -746,32 +695,6 @@ public class SwarmUIAPIBackends : Extension
             GetValues: _ => ["360p///360p", "540p///540p", "720p///720p (Standard)", "1080p///1080p (HD)"],
             OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_vidu_params"));
 
-        DurationParam_Pika = T2IParamTypes.Register<string>(new("Pika Video Duration",
-            "Length of the generated video. Pika v2.2 supports 5 or 10 seconds.", "5",
-            GetValues: _ => ["5///5 seconds", "10///10 seconds"],
-            OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_pika_params"));
-
-        AspectRatioParam_Pika = T2IParamTypes.Register<string>(new("Pika Video Aspect Ratio",
-            "Aspect ratio for Pika v2.2.", "16:9",
-            GetValues: _ => ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "1:1///Square (1:1)", "4:5///Portrait (4:5)", "5:4///Landscape (5:4)", "3:2///Landscape (3:2)", "2:3///Portrait (2:3)"],
-            OrderPriority: -9, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_pika_params"));
-
-        ResolutionParam_Pika = T2IParamTypes.Register<string>(new("Pika Video Resolution",
-            "Resolution for Pika v2.2.", "720p",
-            GetValues: _ => ["720p///720p (Standard)", "1080p///1080p (HD)"],
-            OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_pika_params"));
-
-        DurationParam_Kandinsky = T2IParamTypes.Register<string>(new("Kandinsky Video Duration",
-            "Length of the generated video.", "5",
-            GetValues: _ => ["5///5 seconds", "10///10 seconds"],
-            OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_kandinsky_params"));
-
-        ResolutionParam_Kandinsky = T2IParamTypes.Register<string>(new("Kandinsky Video Resolution",
-            "Resolution for Kandinsky 5 Pro. This model uses its own scale rather than 480p/720p.", "512P",
-            GetValues: _ => ["512P///512P", "1024P///1024P (High)"],
-            OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_kandinsky_params"));
-
-        // ===== KLING-SPECIFIC PARAMETERS =====
         DurationParam_Kling = T2IParamTypes.Register<string>(new("Kling Video Duration",
             "Length of the generated video in seconds.\n" +
             "Kling supports 3-15 second videos.",
@@ -813,7 +736,6 @@ public class SwarmUIAPIBackends : Extension
             "Default: blur, distort, and low quality",
             "", OrderPriority: -5, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_kling_negative"));
 
-        // ===== VEO-SPECIFIC PARAMETERS =====
         DurationParam_Veo = T2IParamTypes.Register<string>(new("Veo Video Duration",
             "Length of the generated video.\n" +
             "Veo supports 4, 6, or 8 second videos.",
@@ -852,40 +774,6 @@ public class SwarmUIAPIBackends : Extension
             "Describe what you don't want in the generated video.",
             "", OrderPriority: -5, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_veo_video_params"));
 
-        // ===== LUMA-SPECIFIC PARAMETERS =====
-        DurationParam_Luma = T2IParamTypes.Register<string>(new("Luma Video Duration",
-            "Length of the generated video.\n" +
-            "Luma Ray 2 supports 5 or 9 second videos (9s costs 2x more).",
-            "5s", GetValues: _ => [
-                "5s///5 seconds",
-                "9s///9 seconds (2x cost)"
-            ],
-            OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_luma_video_params"));
-
-        AspectRatioParam_Luma = T2IParamTypes.Register<string>(new("Luma Video Aspect Ratio",
-            "Aspect ratio for the generated video.\n" +
-            "Luma supports many aspect ratios.",
-            "16:9", GetValues: _ => [
-                "16:9///Widescreen (16:9)",
-                "9:16///Portrait (9:16)",
-                "4:3///Standard (4:3)",
-                "3:4///Portrait (3:4)",
-                "21:9///Ultrawide (21:9)",
-                "9:21///Tall (9:21)"
-            ],
-            OrderPriority: -9, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_luma_video_params"));
-
-        ResolutionParam_Luma = T2IParamTypes.Register<string>(new("Luma Video Resolution",
-            "Resolution of the generated video.\n" +
-            "720p costs 2x, 1080p costs 4x more than 540p.",
-            "540p", GetValues: _ => [
-                "540p///540p (Standard)",
-                "720p///720p (2x cost)",
-                "1080p///1080p (4x cost)"
-            ],
-            OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_luma_video_params"));
-
-        // ===== MINIMAX-SPECIFIC PARAMETERS =====
         DurationParam_MiniMax = T2IParamTypes.Register<string>(new("MiniMax Video Duration",
             "Length of the generated video.\n" +
             "MiniMax Hailuo supports 6 or 10 second videos.",
@@ -895,27 +783,6 @@ public class SwarmUIAPIBackends : Extension
             ],
             OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_minimax_video_params"));
 
-        // ===== HUNYUAN-SPECIFIC PARAMETERS =====
-        AspectRatioParam_Hunyuan = T2IParamTypes.Register<string>(new("Hunyuan Video Aspect Ratio",
-            "Aspect ratio for the generated video.\n" +
-            "Hunyuan supports 16:9 and 9:16.",
-            "16:9", GetValues: _ => [
-                "16:9///Widescreen (16:9)",
-                "9:16///Portrait (9:16)"
-            ],
-            OrderPriority: -9, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_hunyuan_video_params"));
-
-        ResolutionParam_Hunyuan = T2IParamTypes.Register<string>(new("Hunyuan Video Resolution",
-            "Resolution of the generated video.\n" +
-            "Hunyuan supports 480p, 580p, and 720p.",
-            "720p", GetValues: _ => [
-                "480p///480p (Fast)",
-                "580p///580p",
-                "720p///720p (Standard)"
-            ],
-            OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_hunyuan_video_params"));
-
-        // ===== SEEDANCE 2.0-SPECIFIC PARAMETERS =====
         DurationParam_Seedance2 = T2IParamTypes.Register<string>(new("Seedance Two Video Duration",
             "Length of the generated video.\n" +
             "Seedance 2.0 supports auto or 4-15 second videos.",
@@ -965,7 +832,6 @@ public class SwarmUIAPIBackends : Extension
             "true",
             OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_seedance2_video_params"));
 
-        // ===== SEEDANCE 1.0-SPECIFIC PARAMETERS =====
         DurationParam_Seedance1 = T2IParamTypes.Register<string>(new("Seedance One Video Duration",
             "Length of the generated video in seconds.\n" +
             "Seedance 1.0 supports 2-12 second videos.",
@@ -1013,7 +879,6 @@ public class SwarmUIAPIBackends : Extension
             "false",
             OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_seedance1_video_params"));
 
-        // ===== WAN 2.5 / 2.6 / 2.7 =====
         DurationParam_Wan25 = T2IParamTypes.Register<string>(new("Wan TwoFive Video Duration",
             "Length of the generated video. Wan 2.5 supports 5 or 10 seconds.", "5",
             GetValues: _ => ["5///5 seconds", "10///10 seconds"],
@@ -1099,7 +964,6 @@ public class SwarmUIAPIBackends : Extension
             Min: 0, Max: 4, ViewType: ParamViewType.SLIDER,
             OrderPriority: -6, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_flux3_params"));
 
-        // ===== Dec 2026 fal video lines =====
         static string[] Secs(int from, int to, int def) => [.. Enumerable.Range(from, to - from + 1).Select(i => $"{i}///{i} second{(i == 1 ? "" : "s")}{(i == def ? " (Default)" : "")}")];
         static T2IRegisteredParam<string> VideoChoice(string name, string desc, string def, string[] values, string flag, double order, bool advanced = false)
             => T2IParamTypes.Register<string>(new(name, desc, def, GetValues: _ => [.. values], OrderPriority: order,
@@ -1254,7 +1118,6 @@ public class SwarmUIAPIBackends : Extension
             GetValues: _ => ["3///3 seconds", "4///4 seconds", "5///5 seconds (Default)", "6///6 seconds", "7///7 seconds", "8///8 seconds", "9///9 seconds", "10///10 seconds", "11///11 seconds", "12///12 seconds", "13///13 seconds", "14///14 seconds", "15///15 seconds"],
             OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_kling_turbo_params"));
 
-        // ===== FAL UTILITY PARAMETERS =====
         UpscaleFactorParam_FalUtility = T2IParamTypes.Register<double>(new("Upscale Factor",
             "How many times larger to make the image.\n" +
             "Only applies to upscaler models; ignored by background removal and face restoration.",
@@ -1267,7 +1130,6 @@ public class SwarmUIAPIBackends : Extension
             "which take a video rather than the Init Image used by the image utilities.",
             "", OrderPriority: -9, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_utility_video_params"));
 
-        // ===== SHARED MULTI-REFERENCE PARAMETERS =====
         RefImageUrlsParam = T2IParamTypes.Register<string>(new("Reference Image URLs",
             "Comma-separated URLs of reference images for subject and style.\n" +
             "Refer to them in your prompt in order (Image 1, Image 2, ...); Grok uses <IMAGE_0>, <IMAGE_1>, ... tags.\n" +
@@ -1312,7 +1174,6 @@ public class SwarmUIAPIBackends : Extension
         Logs.Init("Hartsy's APIBackends extension V1.1 has successfully started.");
     }
 
-    /// <summary>Safely registers an API key if it's not already registered</summary>
     private static void RegisterApiKeyIfNeeded(string keyType, string jsPrefix, string title, string createLink, HtmlString infoHtml)
     {
         try
@@ -1333,13 +1194,10 @@ public class SwarmUIAPIBackends : Extension
         }
     }
 
-    /// <summary>Registers all feature flags that should be disregarded for API backends.</summary>
     private static void RegisterFeatureFlags()
     {
-        // Provider-level feature flags
         string[] providerFlags = ["openai_api", "ideogram_api", "bfl_api", "grok_api", "google_api", "fal_api"];
 
-        // Model-specific feature flags
         string[] modelFlags = [
             "flux_2_flex_params", "bfl_flux2_upsample", "bfl_flex_guidance", "gpt_image_params", "openai_image_size", "openai_complexity",
             "ideogram_v1_params", "ideogram_v2_params", "ideogram_v3_params", "ideogram_v4_params", "ideogram_v46_params", "ideogram_copyright", "ideogram_aspect", "ideogram_style",
@@ -1350,12 +1208,12 @@ public class SwarmUIAPIBackends : Extension
             "fal_t2i_params", "fal_i2i_params", "fal_video_params", "fal_utility_params",
             "fal_aspect_image", "fal_resolution_image", "fal_recraft_params",
             "fal_kling_video_params", "fal_kling_audio", "fal_kling_negative", "fal_veo_video_params",
-            "fal_luma_video_params", "fal_minimax_video_params", "fal_hunyuan_video_params",
+            "fal_minimax_video_params",
             "fal_seedance2_video_params", "fal_seedance1_video_params", "fal_seedance_ref_params",
             "fal_utility_video_params",
             "fal_video_audio", "fal_video_negative",
             "fal_wan22_params", "fal_pixverse_params", "fal_ltx2_params", "fal_ltx13b_params",
-            "fal_vidu_params", "fal_pika_params", "fal_kandinsky_params", "fal_cogvideox_params",
+            "fal_vidu_params",
             "fal_wan25_params", "fal_wan26_params", "fal_wan27_params", "fal_wan27ref_params",
             "fal_wan27_aspect", "fal_wan2x_resolution", "fal_wan_audio", "fal_prompt_expansion",
             "fal_wan_multishot", "fal_end_image_url", "fal_kling_turbo_params", "fal_seedance25_params", "fal_seedance2_duration",
@@ -1369,7 +1227,6 @@ public class SwarmUIAPIBackends : Extension
             "fal_flux2_edit_params"
         ];
 
-        // Features incompatible with API backends (local-only features)
         string[] incompatibleFlags = [
             "sampling", "zero_negative", "refiners", "controlnet", "variation_seed",
             "video", "autowebui", "comfyui", "frameinterps", "ipadapter", "sdxl",
@@ -1377,7 +1234,6 @@ public class SwarmUIAPIBackends : Extension
             "freeu", "teacache", "text2video", "yolov8", "aitemplate", "sdcpp"
         ];
 
-        // Register all flags
         foreach (string flag in providerFlags) T2IEngine.DisregardedFeatureFlags.Add(flag);
         foreach (string flag in modelFlags) T2IEngine.DisregardedFeatureFlags.Add(flag);
         foreach (string flag in incompatibleFlags) T2IEngine.DisregardedFeatureFlags.Add(flag);

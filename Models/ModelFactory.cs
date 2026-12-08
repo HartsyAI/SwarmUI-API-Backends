@@ -6,13 +6,11 @@ using SwarmUI.Utils;
 
 namespace Hartsy.Extensions.APIBackends.Models;
 
-/// <summary>Factory for creating T2IModel instances from ModelDefinition objects.</summary>
 public static class ModelFactory
 {
     private static readonly Dictionary<string, T2IModelClass> _modelClasses = [];
     private const string ExtensionRoot = "src/Extensions/SwarmUI-API-Backends";
 
-    /// <summary>Creates a T2IModel from a ModelDefinition and ProviderDefinition.</summary>
     public static T2IModel Create(ModelDefinition model, ProviderDefinition provider)
     {
         string fullName = model.GetFullName(provider.ModelPrefix);
@@ -52,7 +50,6 @@ public static class ModelFactory
         };
     }
 
-    /// <summary>Creates all T2IModel instances for a provider.</summary>
     public static Dictionary<string, T2IModel> CreateAllModels(ProviderDefinition provider)
     {
         Dictionary<string, T2IModel> models = [];
@@ -65,7 +62,6 @@ public static class ModelFactory
         return models;
     }
 
-    /// <summary>Gets or creates a T2IModelClass for the provider.</summary>
     public static T2IModelClass GetOrCreateModelClass(string id, string name)
     {
         if (!_modelClasses.TryGetValue(id, out T2IModelClass modelClass))
@@ -91,11 +87,8 @@ public static class ModelFactory
         return modelClass;
     }
 
-    /// <summary>SwarmUI's standard placeholder image path, used when no custom preview exists.</summary>
     private const string PlaceholderImage = "imgs/model_placeholder.jpg";
 
-    /// <summary>Loads a preview image from the specified path and returns as base64 data URI.
-    /// Falls back to SwarmUI's standard model placeholder when the image is missing.</summary>
     private static string LoadPreviewImage(string relativePath)
     {
         if (string.IsNullOrEmpty(relativePath))

@@ -3,7 +3,6 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-/// <summary>Grok (xAI) API provider for image and video generation.</summary>
 public sealed class GrokProvider : IProviderSource
 {
     public static GrokProvider Instance { get; } = new();

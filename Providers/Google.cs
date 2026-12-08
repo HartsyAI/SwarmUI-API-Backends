@@ -3,7 +3,6 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-/// <summary>Google Gemini API provider for image generation models.</summary>
 public sealed class GoogleProvider : IProviderSource
 {
     public static GoogleProvider Instance { get; } = new();

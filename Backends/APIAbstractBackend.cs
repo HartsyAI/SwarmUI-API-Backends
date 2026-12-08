@@ -13,35 +13,24 @@ using System.Text;
 
 namespace Hartsy.Extensions.APIBackends.Backends;
 
-/// <summary>Abstract base class for all API-based backends in the system.
-/// Provides common functionality for connecting to external APIs.</summary>
 public abstract class APIAbstractBackend : AbstractT2IBackend
 {
-    /// <summary>Shared HttpClient for all API requests</summary>
     protected static readonly HttpClient HttpClient = NetworkBackendUtils.MakeHttpClient();
 
-    /// <summary>Collection of supported features for this backend</summary>
     protected readonly HashSet<string> SupportedFeatureSet = [];
 
-    /// <summary>Gets the active provider metadata</summary>
     protected abstract APIProviderMetadata ActiveProvider { get; }
 
-    /// <summary>Gets a custom base URL for the provider, if specified</summary>
     protected abstract string CustomBaseUrl { get; }
 
-    /// <summary>Get the permission required for the current provider</summary>
     protected abstract PermInfo GetRequiredPermission();
 
-    /// <summary>Get the base URL for the API request</summary>
     protected abstract string GetBaseUrl(T2IParamInput input);
 
-    /// <summary>Create an HTTP request for the specified API</summary>
     protected abstract HttpRequestMessage CreateHttpRequest(string baseUrl, JObject requestBody, T2IParamInput input);
 
-    /// <summary>Gets the API key for the current provider from the user session</summary>
     protected abstract string GetApiKey(T2IParamInput input);
 
-    /// <summary>Check if the user has permission to use this provider</summary>
     protected void CheckPermissions(T2IParamInput input)
     {
         try
@@ -101,7 +90,6 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         return token;
     }
 
-    /// <summary>Build the request body for the API call</summary>
     protected virtual JObject BuildRequestBody(T2IParamInput input)
     {
         try
@@ -117,7 +105,6 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         }
     }
 
-    /// <summary>Process the API response to extract image data</summary>
     protected virtual async Task<byte[][]> ProcessResponse(JObject responseJson, string apiKey)
     {
         try
@@ -131,7 +118,6 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         }
     }
 
-    /// <summary>Load a model</summary>
     public override async Task<bool> LoadModel(T2IModel model, T2IParamInput input)
     {
         try
@@ -162,7 +148,6 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         return MediaType.ImagePng;
     }
 
-    /// <summary>Generate images with the API</summary>
     public override async Task<Image[]> Generate(T2IParamInput input)
     {
         try
@@ -210,7 +195,6 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         }
     }
 
-    /// <summary>Generate images with live feedback</summary>
     public override async Task GenerateLive(T2IParamInput user_input, string batchId, Action<object> takeOutput)
     {
         try
@@ -237,14 +221,11 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         }
     }
 
-    /// <summary>Free memory (no-op for API backends)</summary>
     public override async Task<bool> FreeMemory(bool systemRam)
     {
-        // API backends don't need to free memory
         return true;
     }
 
-    /// <summary>Shutdown the backend</summary>
     public override async Task Shutdown()
     {
         Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Shutting down backend");
