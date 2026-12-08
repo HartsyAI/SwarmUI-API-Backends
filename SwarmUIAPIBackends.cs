@@ -200,6 +200,10 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> AspectRatioParam_Kandinsky6;
     public static T2IRegisteredParam<string> DurationParam_H3Max, ResolutionParam_H3Max, PromptExpansionModeParam_H3Max;
     public static T2IRegisteredParam<string> DurationParam_Omni, ResolutionParam_Omni, AspectRatioParam_Omni;
+    public static T2IRegisteredParam<string> AspectRatioParam_Vidu4;
+    public static T2IRegisteredParam<string> ReasoningLevelParam_Krea3, ResolutionParam_Mai, BackgroundParam_Mai;
+    public static T2IRegisteredParam<string> AspectRatioParam_Uni1, StyleParam_Uni1, ResolutionParam_Fibo2;
+    public static T2IRegisteredParam<bool> WebSearchParam_Uni1;
     public static T2IRegisteredParam<int> SafetyToleranceParam_Flux3;
     /// <summary>BFL's direct API sizes video as hd/fhd rather than fal's 720p/1080p.</summary>
     public static T2IRegisteredParam<string> ResolutionParam_Flux3Bfl;
@@ -533,14 +537,14 @@ public class SwarmUIAPIBackends : Extension
             "Enable or disable the NSFW safety checker.\n" +
             "When enabled, inappropriate content will be filtered.",
             "true",
-            OrderPriority: -3, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_img_common"));
+            OrderPriority: -3, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_img_safety"));
 
         OutputFormatParam_Fal = T2IParamTypes.Register<string>(new("Output File Format",
             "Choose the file format for generated images:\n" +
             "JPEG: Smaller files, slight quality loss, good for sharing\n" +
             "PNG: Lossless quality, larger files, best for editing.",
             "jpeg", GetValues: _ => ["jpeg///JPEG (Smaller)", "png///PNG (Lossless)"],
-            OrderPriority: -2, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_img_common"));
+            OrderPriority: -2, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_img_format"));
 
         // Fal.ai Aspect Ratio Image Parameters (FLUX Ultra, Kling Image, Nano Banana)
         AspectRatioParam_FalImage = T2IParamTypes.Register<string>(new("Image Aspect Ratio",
@@ -575,7 +579,7 @@ public class SwarmUIAPIBackends : Extension
         OutputFormatParam_FalAspect = T2IParamTypes.Register<string>(new("Fal Image Output Format",
             "Choose the file format for generated images.",
             "png", GetValues: _ => ["jpeg///JPEG", "png///PNG", "webp///WebP"],
-            OrderPriority: -2, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_aspect_image"));
+            OrderPriority: -2, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_aspect_format"));
 
         // Fal.ai Recraft Parameters
         StyleParam_Recraft = T2IParamTypes.Register<string>(new("Recraft Style",
@@ -763,12 +767,12 @@ public class SwarmUIAPIBackends : Extension
             "Generate audio alongside the video.\n" +
             "Kling supports native audio generation in Chinese and English.",
             "true",
-            OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_kling_video_params"));
+            OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_kling_audio"));
 
         NegativePromptParam_Kling = T2IParamTypes.Register<string>(new("Kling Negative Prompt",
             "Describe what you don't want in the generated video.\n" +
             "Default: blur, distort, and low quality",
-            "", OrderPriority: -5, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_kling_video_params"));
+            "", OrderPriority: -5, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_kling_negative"));
 
         // ===== VEO-SPECIFIC PARAMETERS =====
         DurationParam_Veo = T2IParamTypes.Register<string>(new("Veo Video Duration",
@@ -1121,6 +1125,26 @@ public class SwarmUIAPIBackends : Extension
         ResolutionParam_Omni = VideoChoice("Gemini Omni Video Resolution", "Resolution for Gemini Omni, up to 4K.", "720p",
             ["360p///360p (Fastest)", "720p///720p (Default)", "1080p///1080p (HD)", "4k///4K (Highest)"], "fal_omni_params", -8);
 
+        AspectRatioParam_Vidu4 = VideoChoice("Vidu Four Video Aspect Ratio", "Aspect ratio for reference-to-video.", "16:9",
+            ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "4:3///Standard (4:3)", "3:4///Portrait (3:4)", "1:1///Square (1:1)"], "fal_vidu4_aspect", -9);
+
+        static T2IRegisteredParam<string> ImageChoice(string name, string desc, string def, string[] values, string flag, double order)
+            => T2IParamTypes.Register<string>(new(name, desc, def, GetValues: _ => [.. values], OrderPriority: order, Group: T2IParamTypes.GroupSampling, FeatureFlag: flag));
+
+        ReasoningLevelParam_Krea3 = ImageChoice("Krea Reasoning Level", "How much effort Krea's prompt expander spends on your prompt. Higher is slower.", "medium",
+            ["medium///Medium (Fast)", "high///High"], "fal_krea3_params", -5);
+        ResolutionParam_Mai = ImageChoice("MAI Image Resolution", "Resolution of the preset sizes: 1K is about one megapixel, 2K doubles each side.", "1K",
+            ["1K///1K (Default)", "2K///2K"], "fal_mai_params", -5);
+        BackgroundParam_Mai = ImageChoice("MAI Image Background", "'Transparent' needs PNG or WebP output; PNG is used automatically.", "opaque",
+            ["opaque///Opaque", "transparent///Transparent"], "fal_mai_params", -4);
+        AspectRatioParam_Uni1 = ImageChoice("Luma Uni Aspect Ratio", "Aspect ratio of the generated image.", "16:9",
+            ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "1:1///Square (1:1)", "3:2///Photo (3:2)", "2:3///Portrait (2:3)", "2:1///Wide (2:1)", "1:2///Tall (1:2)", "3:1///Banner (3:1)", "1:3///Strip (1:3)"], "fal_uni1_t2i", -10);
+        StyleParam_Uni1 = ImageChoice("Luma Uni Style", "Visual style. 'Manga' renders in a manga look.", "auto", ["auto///Auto", "manga///Manga"], "fal_uni1_params", -5);
+        WebSearchParam_Uni1 = T2IParamTypes.Register<bool>(new("Luma Uni Web Search", "Let the model search the web for context before generating.", "false",
+            OrderPriority: -4, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_uni1_t2i"));
+        ResolutionParam_Fibo2 = ImageChoice("Bria FIBO Two Resolution", "1K is about one megapixel. 2K re-renders at twice the width and height and takes about three times as long.", "1K",
+            ["1K///1K (Default)", "2K///2K"], "fal_fibo2_resolution", -9);
+
         ImageSizeParam_Flux2Edit = T2IParamTypes.Register<string>(new("FLUX Two Edit Image Size",
             "Output size for FLUX.2 editing. 'Auto' keeps the input image's dimensions.", "auto",
             GetValues: _ => ["auto///Auto (Match Input)", "square_hd///Square HD", "square///Square", "portrait_4_3///Portrait 4:3", "portrait_16_9///Portrait 16:9", "landscape_4_3///Landscape 4:3", "landscape_16_9///Landscape 16:9"],
@@ -1286,7 +1310,7 @@ public class SwarmUIAPIBackends : Extension
             "grok_2_image_params", "grok_video_params", "grok_video_720", "google_gemini_params", "google_gemini3_params",
             "fal_t2i_params", "fal_i2i_params", "fal_video_params", "fal_utility_params",
             "fal_aspect_image", "fal_resolution_image", "fal_recraft_params",
-            "fal_kling_video_params", "fal_veo_video_params",
+            "fal_kling_video_params", "fal_kling_audio", "fal_kling_negative", "fal_veo_video_params",
             "fal_luma_video_params", "fal_minimax_video_params", "fal_hunyuan_video_params",
             "fal_seedance2_video_params", "fal_seedance1_video_params", "fal_seedance_ref_params",
             "fal_utility_video_params",
@@ -1301,7 +1325,8 @@ public class SwarmUIAPIBackends : Extension
             "fal_wan3_params", "fal_vidu4_params", "fal_pixverse6_params", "fal_pixverse6_aspect",
             "fal_ltx25pro_params", "fal_ltx25fast_params", "fal_ltx25_aspect", "fal_ltx25_fps",
             "fal_luma32_params", "fal_luma32_extras", "fal_kand6_aspect", "fal_h3max_params", "fal_omni_params",
-            "fal_img_common", "fal_img_size", "fal_img_steps", "fal_flux2_params", "fal_nb2_params",
+            "fal_img_common", "fal_img_safety", "fal_img_format", "fal_aspect_format", "fal_img_size", "fal_img_steps",
+            "fal_krea3_params", "fal_mai_params", "fal_uni1_params", "fal_uni1_t2i", "fal_fibo2_resolution", "fal_vidu4_aspect", "fal_flux2_params", "fal_nb2_params",
             "fal_flux2_edit_params"
         ];
 
