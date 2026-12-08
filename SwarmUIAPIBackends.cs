@@ -42,7 +42,7 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> SizeParam_GPTImage2;
 
     // GPT Image 1 Parameters
-    public static T2IRegisteredParam<string> QualityParam_GPTImage1;
+    public static T2IRegisteredParam<string> QualityParam_GPTImage1, ComplexityParam_GPTImage;
     public static T2IRegisteredParam<string> BackgroundParam_GPTImage1;
     public static T2IRegisteredParam<string> ModerationParam_GPTImage1;
     public static T2IRegisteredParam<string> OutputFormatParam_GPTImage1;
@@ -81,6 +81,8 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<int> HeightParam_BlackForest => T2IParamTypes.Height;
     public static T2IRegisteredParam<string> AspectRatioParam_BlackForest => T2IParamTypes.AspectRatio;
     public static T2IRegisteredParam<bool> PromptUpsampling_BlackForest => PromptEnhanceParam_BlackForest;
+    public static T2IRegisteredParam<bool> PromptUpsamplingParam_Flux2;
+    public static T2IRegisteredParam<double> GuidanceParam_Flux2Flex;
     public static T2IRegisteredParam<int> SafetyTolerance_BlackForest => SafetyParam_BlackForest;
     public static T2IRegisteredParam<long> SeedParam_BlackForest => T2IParamTypes.Seed;
     public static T2IRegisteredParam<int> StepsParam_BlackForest => T2IParamTypes.Steps;
@@ -90,10 +92,11 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> ResolutionParam_Grok;
     public static T2IRegisteredParam<string> DurationParam_GrokVideo, AspectRatioParam_GrokVideo, ResolutionParam_GrokVideo;
     public static T2IRegisteredParam<bool> GenerateAudioParam_GrokVideo;
+    public static T2IRegisteredParam<string> VoicesParam_GrokVideo, LastFrameParam_GrokVideo, ExtendDurationParam_GrokVideo;
     public static T2IRegisteredParam<Image> InitImageParam_Grok => T2IParamTypes.InitImage;
 
     // Google Parameters
-    public static T2IRegisteredParam<string> AspectRatioParam_Google;
+    public static T2IRegisteredParam<string> AspectRatioParam_Google, BackgroundParam_Google;
     public static T2IRegisteredParam<string> ImageSizeParam_GoogleGemini3;
     public static T2IRegisteredParam<Image> InitImageParam_Google => T2IParamTypes.InitImage;
 
@@ -264,9 +267,15 @@ public class SwarmUIAPIBackends : Extension
             "'High' - Highest quality with maximum detail and clarity\n" +
             "'Medium' - Balanced quality suitable for most uses\n" +
             "'Low' - Faster generation with reduced quality\n" +
+            "'Extra High' and 'Max' are only available on GPT Image 2.5 models; other models use High instead.\n" +
             "Higher quality levels may increase generation time and cost.",
-            "auto", GetValues: _ => ["auto///Auto (Recommended)", "high///High Quality", "medium///Medium Quality", "low///Low Quality"],
+            "auto", GetValues: _ => ["auto///Auto (Recommended)", "max///Max (2.5 only)", "xhigh///Extra High (2.5 only)", "high///High Quality", "medium///Medium Quality", "low///Low Quality"],
             OrderPriority: -8, Group: GPTImage1Group, FeatureFlag: "gpt_image_params"));
+
+        ComplexityParam_GPTImage = T2IParamTypes.Register<string>(new("Image Complexity",
+            "How much detail the model puts into the image (GPT Image 2.5 and 2.6). 'Model Default' leaves it to OpenAI.",
+            "", GetValues: _ => ["///Model Default", "low///Low", "medium///Medium", "high///High"],
+            OrderPriority: -9, Group: GPTImage1Group, FeatureFlag: "openai_complexity"));
 
         BackgroundParam_GPTImage1 = T2IParamTypes.Register<string>(new("Background",
             "Controls the background transparency of the generated image.\n" +
@@ -430,6 +439,15 @@ public class SwarmUIAPIBackends : Extension
             "Supported by: Flux Dev, Flux Pro 1.1, Flux Ultra, Kontext Pro, Kontext Max.", "false",
             OrderPriority: -4, Group: BlackForestAdvancedGroup, FeatureFlag: "bfl_prompt_enhance"));
 
+        PromptUpsamplingParam_Flux2 = T2IParamTypes.Register<bool>(new("FLUX Two Prompt Upsampling",
+            "Let FLUX.2 rewrite and expand the prompt before generating. On by default at BFL; turn off for exact prompt following.", "true",
+            OrderPriority: -4, Group: BlackForestAdvancedGroup, FeatureFlag: "bfl_flux2_upsample"));
+
+        GuidanceParam_Flux2Flex = T2IParamTypes.Register<double>(new("FLUX Two Flex Guidance",
+            "How strictly FLUX.2 [flex] follows the prompt, 1.5 to 10. Higher values improve prompt adherence at the cost of realism.", "5.0",
+            Min: 1.5, Max: 10.0, Step: 0.1, ViewType: ParamViewType.SLIDER, OrderPriority: -6,
+            Group: BlackForestGeneralGroup, FeatureFlag: "bfl_flex_guidance"));
+
         RawModeParam_BlackForest = T2IParamTypes.Register<bool>(new("Raw Mode",
             "Enables raw generation mode in Flux Pro 1.1.\n" +
             "When enabled: Generates less processed, more natural-looking images\n" +
@@ -492,24 +510,45 @@ public class SwarmUIAPIBackends : Extension
             "Generate an audio track, with lip-synced speech on the 1.5 models.", "true",
             OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_params"));
 
+        VoicesParam_GrokVideo = T2IParamTypes.Register<string>(new("Grok Video Voices",
+            "Comma-separated preset voice names (up to 3, e.g. eve) to speak in the video. Refer to them in the prompt as <AUDIO_0>, <AUDIO_1>, <AUDIO_2>.",
+            "", OrderPriority: -6, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_15"));
+
+        LastFrameParam_GrokVideo = T2IParamTypes.Register<string>(new("Grok Video Last Frame URL",
+            "Public URL of an image the video should end on. With an Init Image the model interpolates between the two frames.",
+            "", OrderPriority: -5, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_15"));
+
+        ExtendDurationParam_GrokVideo = T2IParamTypes.Register<string>(new("Grok Video Extension Duration",
+            "Seconds of new video to append to the source video, 2 to 10.", "6",
+            GetValues: _ => [.. Enumerable.Range(2, 9).Select(i => $"{i}///{i} seconds")],
+            OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "grok_video_extend_params"));
+
         // Google Parameters
         AspectRatioParam_Google = T2IParamTypes.Register<string>(new("Google Aspect Ratio",
             "Sets the aspect ratio for the generated image.",
-            "1:1", GetValues: _ => ["1:1///Square (1:1)", "16:9///Landscape (16:9)", "9:16///Portrait (9:16)", "4:3///Landscape (4:3)", "3:4///Portrait (3:4)"],
-            OrderPriority: -10, Group: GoogleImagenGroup, FeatureFlag: "google_api"));
+            "1:1", GetValues: _ => ["1:1///Square (1:1)", "16:9///Landscape (16:9)", "9:16///Portrait (9:16)", "4:3///Landscape (4:3)", "3:4///Portrait (3:4)",
+                "4:1///Ultra-wide (4:1, Nano Banana 3/2.1/2)", "1:4///Ultra-tall (1:4, Nano Banana 3/2.1/2)", "8:1///Ultra-wide (8:1, Nano Banana 3/2.1/2)", "1:8///Ultra-tall (1:8, Nano Banana 3/2.1/2)"],
+            OrderPriority: -10, Group: GoogleImagenGroup, FeatureFlag: "google_aspect"));
+
+        BackgroundParam_Google = T2IParamTypes.Register<string>(new("Gemini Background",
+            "Nano Banana 3 only: ask for an opaque or transparent background. 'Auto' leaves it to the model.", "auto",
+            GetValues: _ => ["auto///Auto", "opaque///Opaque", "transparent///Transparent"],
+            OrderPriority: -5, Group: GoogleImagenGroup, FeatureFlag: "google_nb3_params"));
 
         ImageSizeParam_GoogleGemini3 = T2IParamTypes.Register<string>(new("Gemini Image Resolution",
             "Controls the output resolution for Gemini 3 image models.\n" +
             "512: Nano Banana 2 (gemini-3.1-flash-image) only\n" +
             "1K (default): all Gemini 3 image models\n" +
             "2K, 4K: all except Nano Banana 2 Lite (1K only)\n" +
+            "8K: Nano Banana 3 only (others fall back to 4K)\n" +
             "Higher resolutions produce more detailed images but cost more.\n" +
             "Must use uppercase 'K' (e.g. 1K, 2K, 4K).",
             "1K", GetValues: _ => [
                 "512///512px (0.5K - Nano Banana 2 only)",
                 "1K///1K (Standard, Default)",
                 "2K///2K (High Quality)",
-                "4K///4K (Ultra High Quality)"
+                "4K///4K (Ultra High Quality)",
+                "8K///8K (Nano Banana 3 only)"
             ],
             OrderPriority: -6, Group: GoogleImagenGroup, FeatureFlag: "google_gemini3_params"));
 
@@ -1231,8 +1270,8 @@ public class SwarmUIAPIBackends : Extension
         // ===== SHARED MULTI-REFERENCE PARAMETERS =====
         RefImageUrlsParam = T2IParamTypes.Register<string>(new("Reference Image URLs",
             "Comma-separated URLs of reference images for subject and style.\n" +
-            "Refer to them in your prompt in order (Image 1, Image 2, ...).\n" +
-            "Seedance and MiniMax H3 accept up to 9; Wan 2.7 has no fixed cap.",
+            "Refer to them in your prompt in order (Image 1, Image 2, ...); Grok uses <IMAGE_0>, <IMAGE_1>, ... tags.\n" +
+            "Seedance and MiniMax H3 accept up to 9, Grok Imagine Video 1.5 up to 14 (classic up to 7); Wan 2.7 has no fixed cap.",
             "", OrderPriority: -6, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_ref_images"));
 
         RefVideoUrlsParam = T2IParamTypes.Register<string>(new("Reference Video URLs",
@@ -1302,12 +1341,12 @@ public class SwarmUIAPIBackends : Extension
 
         // Model-specific feature flags
         string[] modelFlags = [
-            "flux_2_flex_params", "gpt_image_params", "openai_image_size",
+            "flux_2_flex_params", "bfl_flux2_upsample", "bfl_flex_guidance", "gpt_image_params", "openai_image_size", "openai_complexity",
             "ideogram_v1_params", "ideogram_v2_params", "ideogram_v3_params", "ideogram_v4_params", "ideogram_v46_params", "ideogram_copyright", "ideogram_aspect", "ideogram_style",
             "flux_ultra_params", "flux_pro_params", "flux_dev_params",
             "flux_kontext_pro_params", "flux_kontext_max_params", "flux_2_max_params", "flux_2_pro_params",
             "flux_2_klein_params", "bfl_prompt_enhance",
-            "grok_2_image_params", "grok_video_params", "grok_video_720", "google_gemini_params", "google_gemini3_params",
+            "grok_2_image_params", "grok_video_params", "grok_video_720", "grok_video_15", "grok_video_edit_params", "grok_video_extend_params", "google_gemini_params", "google_gemini3_params", "google_nb3_params", "google_aspect",
             "fal_t2i_params", "fal_i2i_params", "fal_video_params", "fal_utility_params",
             "fal_aspect_image", "fal_resolution_image", "fal_recraft_params",
             "fal_kling_video_params", "fal_kling_audio", "fal_kling_negative", "fal_veo_video_params",

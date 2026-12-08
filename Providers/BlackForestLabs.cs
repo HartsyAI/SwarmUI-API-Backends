@@ -81,7 +81,7 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("flux_kontext_pro_params")
             .WithFamily("image.bfl")
             .WithInitImage()
-            .WithExtraFlags("bfl_prompt_enhance")
+            .WithExtraFlags("bfl_prompt_enhance", "fal_ref_images")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -97,7 +97,7 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("flux_kontext_max_params")
             .WithFamily("image.bfl")
             .WithInitImage()
-            .WithExtraFlags("bfl_prompt_enhance")
+            .WithExtraFlags("bfl_prompt_enhance", "fal_ref_images")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -113,6 +113,7 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("flux_2_pro_params")
             .WithFamily("image.bfl")
             .WithInitImage()
+            .WithExtraFlags("fal_ref_images", "bfl_flux2_upsample")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -128,6 +129,7 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("flux_2_max_params")
             .WithFamily("image.bfl")
             .WithInitImage()
+            .WithExtraFlags("fal_ref_images", "bfl_flux2_upsample")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -143,8 +145,7 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("flux_2_flex_params")
             .WithFamily("image.bfl_steps")
             .WithInitImage()
-            // Flex shares the guidance control that FLUX Dev uses; the flag name is historical.
-            .WithExtraFlags("flux_dev_params")
+            .WithExtraFlags("fal_ref_images", "bfl_flux2_upsample", "bfl_flex_guidance")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -160,6 +161,7 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("flux_2_klein_params")
             .WithFamily("image.bfl")
             .WithInitImage()
+            .WithExtraFlags("fal_ref_images")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -175,6 +177,7 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("flux_2_klein_params")
             .WithFamily("image.bfl")
             .WithInitImage()
+            .WithExtraFlags("fal_ref_images")
             .Build(),
 
         ModelDefinitionBuilder.Create()

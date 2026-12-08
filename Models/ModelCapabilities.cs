@@ -124,10 +124,11 @@ public static class ModelCapabilities
         // gpt-image-2_params flag comes from the model's own feature flag.
         ["image.openai"] = ["gpt_image_params", "openai_image_size"],
         // Google, Ideogram and Grok carry their params on each model's own feature flag.
-        ["image.google"] = [],
+        ["image.google"] = ["google_aspect"],
         ["image.ideogram"] = [],
         ["image.grok"] = [],
-        ["video.grok_native"] = []
+        ["video.grok_native"] = [],
+        ["video.google_omni"] = []
     };
 
     /// <summary>Families of providers whose params are exposed by each model's own feature flag rather than by the
@@ -135,7 +136,7 @@ public static class ModelCapabilities
     private static readonly HashSet<string> NativeProviderFamilies =
     [
         "image.openai", "image.google", "image.ideogram", "image.grok",
-        "image.bfl", "image.bfl_steps", "video.bfl_flux3", "video.grok_native"
+        "image.bfl", "image.bfl_steps", "video.bfl_flux3", "video.grok_native", "video.google_omni"
     ];
 
     /// <summary>Families whose request builders send a per-call image count. Everything else produces exactly

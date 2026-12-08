@@ -31,6 +31,7 @@ public sealed class OpenAIProvider : IProviderSource
             .WithTags("gpt-image", "high-quality", "text-accurate", "photorealistic")
             .WithFeatureFlag("gpt-image-2_params")
             .WithFamily("image.openai")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -43,7 +44,9 @@ public sealed class OpenAIProvider : IProviderSource
             .WithUsageHint("Best for workflows where editing precision matters most")
             .WithTags("gpt-image", "high-quality", "editing")
             .WithFeatureFlag("gpt-image-2_params")
+            .WithExtraFlags("openai_complexity")
             .WithFamily("image.openai")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -56,7 +59,9 @@ public sealed class OpenAIProvider : IProviderSource
             .WithUsageHint("Best for fast, high-quality everyday image generation")
             .WithTags("gpt-image", "high-quality", "fast")
             .WithFeatureFlag("gpt-image-2_params")
+            .WithExtraFlags("openai_complexity")
             .WithFamily("image.openai")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -69,7 +74,9 @@ public sealed class OpenAIProvider : IProviderSource
             .WithUsageHint("Best for detailed images and precise edits")
             .WithTags("gpt-image", "high-quality", "editing")
             .WithFeatureFlag("gpt-image-2_params")
+            .WithExtraFlags("openai_complexity")
             .WithFamily("image.openai")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -82,7 +89,9 @@ public sealed class OpenAIProvider : IProviderSource
             .WithUsageHint("Best for fast, iterative image generation")
             .WithTags("gpt-image", "high-quality", "fast")
             .WithFeatureFlag("gpt-image-2_params")
+            .WithExtraFlags("openai_complexity")
             .WithFamily("image.openai")
+            .WithInitImage()
             .Build()
     ];
 }
