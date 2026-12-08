@@ -56,6 +56,9 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> RenderingSpeedParam_IdeogramV4;
     public static T2IRegisteredParam<string> ResolutionParam_IdeogramV4;
     public static T2IRegisteredParam<bool> CopyrightDetectionParam_IdeogramV4;
+    public static T2IRegisteredParam<string> QualityParam_Ideogram46;
+    public static T2IRegisteredParam<string> SizeParam_Ideogram46;
+    public static T2IRegisteredParam<string> BackgroundParam_Ideogram46;
 
     public static T2IRegisteredParam<string> ColorPaletteParam_Ideogram;
     public static T2IRegisteredParam<Image> ImagePromptParam_Ideogram;
@@ -302,7 +305,7 @@ public class SwarmUIAPIBackends : Extension
         AspectRatioParam_Ideogram = T2IParamTypes.Register<string>(new("Ideogram Aspect Ratio",
             "Sets the desired aspect ratio for the generated image.",
             "1:1", GetValues: _ => ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
-            OrderPriority: -9, Group: IdeogramGeneralGroup, FeatureFlag: "ideogram_api"));
+            OrderPriority: -9, Group: IdeogramGeneralGroup, FeatureFlag: "ideogram_aspect"));
 
         // Advanced Parameters
         MagicPromptParam_Ideogram = T2IParamTypes.Register<string>(new("Magic Prompt Enhancement",
@@ -337,7 +340,25 @@ public class SwarmUIAPIBackends : Extension
 
         CopyrightDetectionParam_IdeogramV4 = T2IParamTypes.Register<bool>(new("Ideogram Copyright Detection",
             "Ask Ideogram to flag potentially copyrighted content in the result.", "false",
-            OrderPriority: -7, Group: IdeogramAdvancedGroup, FeatureFlag: "ideogram_v4_params"));
+            OrderPriority: -7, Group: IdeogramAdvancedGroup, FeatureFlag: "ideogram_copyright"));
+
+        QualityParam_Ideogram46 = T2IParamTypes.Register<string>(new("Ideogram Quality",
+            "Rendering quality tier for Ideogram 4.5/4.6. Higher quality takes longer and costs more.\n" +
+            "'Very Low' is cheapest (4.5: only with an input image; renders up to 2K).",
+            "medium", GetValues: _ => ["very_low///Very Low (Cheapest)", "low///Low", "medium///Medium (Default)", "high///High (Best)"],
+            OrderPriority: -9, Group: IdeogramGeneralGroup, FeatureFlag: "ideogram_v46_params"));
+
+        SizeParam_Ideogram46 = T2IParamTypes.Register<string>(new("Ideogram Output Size",
+            "Output size for Ideogram 4.5/4.6.\n" +
+            "'Auto' lets the model pick an aspect ratio from the prompt. 'Auto 4K' (4.6 only) always renders at 4K. " +
+            "'Match Input' keeps the input image's size (needs an input image; ignored when a mask is used, which always keeps the input size).",
+            "auto", GetValues: _ => ["auto///Auto", "auto_2k///Auto 2K", "auto_4k///Auto 4K (4.6 only)", "source///Match Input Image", "1024x1024///1024x1024", "2048x2048///2048x2048", "2560x1440///2560x1440 (Landscape)", "1440x2560///1440x2560 (Portrait)"],
+            OrderPriority: -8, Group: IdeogramGeneralGroup, FeatureFlag: "ideogram_v46_params"));
+
+        BackgroundParam_Ideogram46 = T2IParamTypes.Register<string>(new("Ideogram Background",
+            "Output background for Ideogram 4.5/4.6: 'Transparent' returns an image with an alpha channel, 'Opaque' a solid background.",
+            "auto", GetValues: _ => ["auto///Auto", "transparent///Transparent", "opaque///Opaque"],
+            OrderPriority: -7, Group: IdeogramGeneralGroup, FeatureFlag: "ideogram_v46_params"));
 
         ImageWeightParam_Ideogram = T2IParamTypes.Register<double>(new("Image Remix Weight",
             "Controls how strongly the input image influences the remixed generation (V3 only).\n" +
@@ -1162,7 +1183,7 @@ public class SwarmUIAPIBackends : Extension
         // Model-specific feature flags
         string[] modelFlags = [
             "flux_2_flex_params", "gpt_image_params", "openai_image_size",
-            "ideogram_v1_params", "ideogram_v2_params", "ideogram_v3_params", "ideogram_v4_params", "ideogram_style",
+            "ideogram_v1_params", "ideogram_v2_params", "ideogram_v3_params", "ideogram_v4_params", "ideogram_v46_params", "ideogram_copyright", "ideogram_aspect", "ideogram_style",
             "flux_ultra_params", "flux_pro_params", "flux_dev_params",
             "flux_kontext_pro_params", "flux_kontext_max_params", "flux_2_max_params", "flux_2_pro_params",
             "flux_2_klein_params", "bfl_prompt_enhance",

@@ -40,7 +40,7 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
 
 * Currently supports 6 API providers:
   - OpenAI (GPT Image 2.6 Sunburst/Flare, GPT Image 2.5 Sunburst/Flare, GPT Image 2 - deprecated, shuts down Feb 10, 2027)
-  - Ideogram (V1, V2, V2 Turbo, V2A, V3, V4)
+  - Ideogram (V1, V2, V2 Turbo, V2A, V3, V4, 4.5, 4.6)
   - Black Forest Labs (FLUX Pro, Ultra, Dev, Kontext Pro/Max, FLUX 2 Pro/Max/Flex/Klein, FLUX 3.1, FLUX 3, FLUX 3 Klein, FLUX 3 Video)
   - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok 2 Image)
   - Google (Gemini 2.5 Flash Image, Gemini 3.1 Flash Image, Gemini 3.1 Flash Lite Image, Gemini Nano Banana 2.1, Gemini 3 Pro Image)
@@ -166,7 +166,7 @@ Each API provider requires an API key. Get yours here:
 Parameters are shown/hidden automatically based on which model you select.
 
 * **OpenAI:** Image Size, Quality, Background (GPT Image), Output Format, Moderation, Output Compression. GPT Image 2 supports up to 2K resolution.
-* **Ideogram:** Aspect Ratio, Style Type, Magic Prompt, Rendering Speed, Image Remix Weight, Color Theme, Negative Prompt, Image Prompt (for editing)
+* **Ideogram:** Quality, Output Size, Background (4.5/4.6), Aspect Ratio, Style Type, Magic Prompt, Rendering Speed, Image Remix Weight, Color Theme, Negative Prompt, Image Prompt (for editing)
 * **Black Forest Labs:** Width, Height, Guidance, Steps, Prompt Enhancement, Raw Mode, Init Image, Safety Filter Level, Output Format
 * **Grok:** Aspect Ratio, Output Resolution
 * **Google:** Aspect Ratio, Image Resolution (Gemini 3)

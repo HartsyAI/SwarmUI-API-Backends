@@ -258,17 +258,69 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
         return id.Contains("v_4") || id.Contains("v4");
     }
 
+    /// <summary>Ideogram 4.5 / 4.6 use the /v2 API, which is multipart with lowercase enums.</summary>
+    public static bool IsV46Model(ModelDefinition model) => IsV46Id(model.Id);
+
+    public static bool IsV46Id(string id) => id is not null && id.StartsWith("ideogram-4-", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Magic prompt values differ in case: v1 takes AUTO/ON/OFF, v2 takes auto/on/off.</summary>
+    private static string MagicPromptV2(T2IParamInput input)
+    {
+        return input.TryGet(SwarmUIAPIBackends.MagicPromptParam_Ideogram, out string magic) && !string.IsNullOrEmpty(magic) ? magic.ToLowerInvariant() : "auto";
+    }
+
+    private JObject BuildV46Request(T2IParamInput input, ModelDefinition model)
+    {
+        bool hasInitImage = input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null;
+        bool hasMask = hasInitImage && input.TryGet(T2IParamTypes.MaskImage, out Image maskImg) && maskImg?.RawData is not null;
+        bool is46 = model.Id.EndsWith("-6", StringComparison.Ordinal);
+        JObject body = new()
+        {
+            ["prompt"] = input.Get(T2IParamTypes.Prompt),
+            ["magic_prompt"] = MagicPromptV2(input)
+        };
+        if (input.TryGet(SwarmUIAPIBackends.QualityParam_Ideogram46, out string quality) && !string.IsNullOrEmpty(quality))
+        {
+            // 4.5 only offers very_low with a source image
+            body["quality"] = quality == "very_low" && !is46 && !hasInitImage ? "low" : quality;
+        }
+        if (input.TryGet(SwarmUIAPIBackends.BackgroundParam_Ideogram46, out string background) && !string.IsNullOrEmpty(background) && background != "auto")
+        {
+            body["background"] = background;
+        }
+        // A mask always keeps the source image's size, so size must not be sent
+        if (!hasMask && input.TryGet(SwarmUIAPIBackends.SizeParam_Ideogram46, out string size) && !string.IsNullOrEmpty(size))
+        {
+            if (size == "source" && !hasInitImage) size = "auto";
+            if (size == "auto_4k" && !is46) size = "auto";
+            if (size == "auto_4k" && body.Value<string>("quality") == "very_low") size = "auto_2k";
+            if (size == "auto_2k" && !is46) size = "auto";
+            body["size"] = size;
+        }
+        if (input.TryGet(T2IParamTypes.Seed, out long seed) && seed >= 0) body["seed"] = (int)(seed % int.MaxValue);
+        if (input.TryGet(SwarmUIAPIBackends.CopyrightDetectionParam_IdeogramV4, out bool copy)) body["enable_copyright_detection"] = copy;
+        // The input image and mask are attached as multipart files by DynamicAPIBackend
+        return body;
+    }
+
     public override JObject BuildRequest(T2IParamInput input, ModelDefinition model, ProviderDefinition provider)
     {
+        if (IsV46Model(model))
+        {
+            return BuildV46Request(input, model);
+        }
         if (IsV4Model(model))
         {
+            // /v2/image/generate/ideogram-4 (JSON) and /v2/image/remix/ideogram-4 (multipart)
             JObject v4 = new()
             {
-                ["text_prompt"] = input.Get(T2IParamTypes.Prompt)
+                ["prompt"] = input.Get(T2IParamTypes.Prompt),
+                ["magic_prompt"] = MagicPromptV2(input)
             };
+            if (input.TryGet(T2IParamTypes.Seed, out long v4seed) && v4seed >= 0) v4["seed"] = (int)(v4seed % int.MaxValue);
             if (input.TryGet(SwarmUIAPIBackends.RenderingSpeedParam_IdeogramV4, out string v4speed) && !string.IsNullOrEmpty(v4speed))
             {
-                v4["rendering_speed"] = v4speed;
+                v4["rendering_speed"] = v4speed.ToLowerInvariant();
             }
             if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_IdeogramV4, out string v4res) && !string.IsNullOrEmpty(v4res))
             {
@@ -315,7 +367,13 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
         // V3-specific params
         if (isV3)
         {
-            if (input.TryGet(SwarmUIAPIBackends.RenderingSpeedParam_Ideogram, out string speed)) requestBody["rendering_speed"] = speed;
+            if (input.TryGet(SwarmUIAPIBackends.RenderingSpeedParam_Ideogram, out string speed)) requestBody["rendering_speed"] = isEdit ? speed.ToLowerInvariant() : speed;
+            // The /v2 inpaint route used for V3 edits takes lowercase enums
+            if (isEdit)
+            {
+                if (requestBody["magic_prompt"] is JToken mp) requestBody["magic_prompt"] = mp.ToString().ToLowerInvariant();
+                if (requestBody["style_type"] is JToken st) requestBody["style_type"] = st.ToString().ToLowerInvariant();
+            }
             // Image weight: V3 remix only (scale 0-1 to the API's 1-100)
             if (hasInitImage && !hasMask && input.TryGet(SwarmUIAPIBackends.ImageWeightParam_Ideogram, out double weight))
                 requestBody["image_weight"] = Math.Clamp((int)Math.Round(weight * 100), 1, 100);
