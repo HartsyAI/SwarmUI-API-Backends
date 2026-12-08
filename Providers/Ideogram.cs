@@ -32,6 +32,7 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "generative")
             .WithFeatureFlag("ideogram_v1_params")
             .WithInitImage()
+            .WithExtraFlags("ideogram_aspect")
             .WithFamily("image.ideogram")
             .Build(),
 
@@ -47,7 +48,7 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "high-quality")
             .WithFeatureFlag("ideogram_v2_params")
             .WithInitImage()
-            .WithExtraFlags("ideogram_style")
+            .WithExtraFlags("ideogram_style", "ideogram_aspect")
             .WithFamily("image.ideogram")
             .Build(),
 
@@ -63,7 +64,7 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "fast")
             .WithFeatureFlag("ideogram_v2_params")
             .WithInitImage()
-            .WithExtraFlags("ideogram_style")
+            .WithExtraFlags("ideogram_style", "ideogram_aspect")
             .WithFamily("image.ideogram")
             .Build(),
 
@@ -79,7 +80,7 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "generative")
             .WithFeatureFlag("ideogram_v2_params")
             .WithInitImage()
-            .WithExtraFlags("ideogram_style")
+            .WithExtraFlags("ideogram_style", "ideogram_aspect")
             .WithFamily("image.ideogram")
             .Build(),
 
@@ -95,7 +96,7 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "premium", "high-quality")
             .WithFeatureFlag("ideogram_v3_params")
             .WithInitImage()
-            .WithExtraFlags("ideogram_style")
+            .WithExtraFlags("ideogram_style", "ideogram_aspect")
             .WithFamily("image.ideogram")
             .Build(),
 
@@ -111,6 +112,39 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "premium", "high-quality", "high-resolution")
             .WithFeatureFlag("ideogram_v4_params")
             .WithInitImage()
+            .WithExtraFlags("ideogram_copyright")
+            .WithFamily("image.ideogram")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("ideogram-4-5")
+            .WithTitle("Ideogram 4.5")
+            .WithDescription("Ideogram 4.5 with quality tiers, transparent backgrounds, and built-in editing: supply an input image (and optional mask) to edit it")
+            .WithAuthor("Ideogram")
+            .WithDimensions(2048, 2048)
+            .WithPreviewImage("Images/ModelPreviews/Ideogram/ideogram.png")
+            .WithDate("2026")
+            .WithUsageHint("Pick a quality tier (very_low needs an input image); size 'auto' lets the model choose from the prompt")
+            .WithTags("text-rendering", "premium", "high-quality", "high-resolution")
+            .WithFeatureFlag("ideogram_v46_params")
+            .WithInitImage()
+            .WithExtraFlags("ideogram_copyright")
+            .WithFamily("image.ideogram")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("ideogram-4-6")
+            .WithTitle("Ideogram 4.6")
+            .WithDescription("Latest Ideogram with up to 4K output, quality tiers, transparent backgrounds, and built-in editing with an input image and optional mask")
+            .WithAuthor("Ideogram")
+            .WithDimensions(2048, 2048)
+            .WithPreviewImage("Images/ModelPreviews/Ideogram/ideogram.png")
+            .WithDate("2026")
+            .WithUsageHint("Quality very_low is cheapest and renders up to 2K; auto_4k needs a higher tier")
+            .WithTags("text-rendering", "premium", "high-quality", "high-resolution")
+            .WithFeatureFlag("ideogram_v46_params")
+            .WithInitImage()
+            .WithExtraFlags("ideogram_copyright")
             .WithFamily("image.ideogram")
             .Build()
     ];

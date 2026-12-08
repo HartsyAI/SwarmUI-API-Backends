@@ -162,6 +162,12 @@ public class DynamicAPIBackend : APIAbstractBackend
         return lower.Contains("/v_3") || lower.Contains("/v3") || lower.Contains("v_3") || lower.Contains("v3");
     }
 
+    private static bool IsIdeogramV46Model(string modelName)
+    {
+        if (string.IsNullOrEmpty(modelName)) return false;
+        return IdeogramRequestBuilder.IsV46Id(modelName.Substring(modelName.LastIndexOf('/') + 1));
+    }
+
     private static bool IsIdeogramV4Model(string modelName)
     {
         if (string.IsNullOrEmpty(modelName)) return false;
@@ -222,13 +228,19 @@ public class DynamicAPIBackend : APIAbstractBackend
         {
             bool hasInputImage = CheckIdeogramEdit(input);
             bool hasMask = TryGetImageParam(input, SwarmUIAPIBackends.MaskImageParam_Ideogram, out _);
+            if (IsIdeogramV46Model(modelName))
+            {
+                // One /v2 route handles generation and editing (input image + optional mask)
+                return $"https://api.ideogram.ai/v2/image/generate/{modelName.Substring(modelName.LastIndexOf('/') + 1)}";
+            }
             if (IsIdeogramV4Model(modelName))
             {
-                return hasInputImage ? "https://api.ideogram.ai/v1/ideogram-v4/remix" : "https://api.ideogram.ai/v1/ideogram-v4/generate";
+                return hasInputImage ? "https://api.ideogram.ai/v2/image/remix/ideogram-4" : "https://api.ideogram.ai/v2/image/generate/ideogram-4";
             }
             if (IsIdeogramV3Model(modelName))
             {
-                if (hasInputImage && hasMask) return "https://api.ideogram.ai/v1/ideogram-v3/edit";
+                // /v1/ideogram-v3/edit was deprecated on 2026-04-29
+                if (hasInputImage && hasMask) return "https://api.ideogram.ai/v2/image/inpaint/ideogram-3";
                 if (hasInputImage) return "https://api.ideogram.ai/v1/ideogram-v3/remix";
                 return "https://api.ideogram.ai/v1/ideogram-v3/generate";
             }
@@ -271,26 +283,29 @@ public class DynamicAPIBackend : APIAbstractBackend
         HttpRequestMessage request = new(HttpMethod.Post, baseUrl);
         string modelName = input.Get(T2IParamTypes.Model).Name;
         string providerId = GetProviderIdFromModel(modelName);
-        if (providerId == "ideogram_api" && (CheckIdeogramEdit(input) || IsIdeogramV4Model(modelName)))
+        bool ideogramV4Generate = IsIdeogramV4Model(modelName) && !CheckIdeogramEdit(input);
+        if (providerId == "ideogram_api" && !ideogramV4Generate && (CheckIdeogramEdit(input) || IsIdeogramV46Model(modelName)))
         {
             MultipartFormDataContent formData = new MultipartFormDataContent();
             foreach (JProperty property in requestBody.Properties())
             {
                 if (property.Value != null)
                 {
-                    formData.Add(new StringContent(property.Value.ToString()), property.Name);
+                    // Booleans must be lowercase for multipart fields
+                    string text = property.Value.Type == JTokenType.Boolean ? property.Value.ToString().ToLowerInvariant() : property.Value.ToString();
+                    formData.Add(new StringContent(text), property.Name);
                 }
             }
             if (TryGetImageParam(input, SwarmUIAPIBackends.InitImageParam_Ideogram, out Image inputImg))
             {
-                // V3 and V4 routes take "image"; legacy /remix and /edit take "image_file"
-                string requestImageType = IsIdeogramV3Model(modelName) || IsIdeogramV4Model(modelName) ? "image" : "image_file";
+                // V4.5/4.6 take "images"; V3 and V4 routes take "image"; legacy /remix and /edit take "image_file"
+                string requestImageType = IsIdeogramV46Model(modelName) ? "images" : IsIdeogramV3Model(modelName) || IsIdeogramV4Model(modelName) ? "image" : "image_file";
                 ByteArrayContent imageContent = new ByteArrayContent(inputImg.RawData);
                 imageContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
                 formData.Add(imageContent, requestImageType, "input.png");
             }
             // The V4 remix route has no mask field
-            if (!IsIdeogramV4Model(modelName) && TryGetImageParam(input, SwarmUIAPIBackends.MaskImageParam_Ideogram, out Image maskImg))
+            if (!IsIdeogramV4Model(modelName) && TryGetImageParam(input, SwarmUIAPIBackends.InitImageParam_Ideogram, out _) && TryGetImageParam(input, SwarmUIAPIBackends.MaskImageParam_Ideogram, out Image maskImg))
             {
                 ByteArrayContent maskContent = new ByteArrayContent(maskImg.RawData);
                 maskContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");

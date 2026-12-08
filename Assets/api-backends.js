@@ -21,7 +21,7 @@ const APIBackendsConfig = {
     // Provider IDs mapped to their model-specific feature flags
     providers: {
         openai_api: ['gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
-        ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_style'],
+        ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_v46_params', 'ideogram_copyright', 'ideogram_aspect', 'ideogram_style'],
         bfl_api: ['flux_ultra_params', 'flux_pro_params', 'flux_dev_params', 'flux_kontext_pro_params', 'flux_kontext_max_params', 'flux_2_max_params', 'flux_2_pro_params', 'flux_2_flex_params', 'flux_2_klein_params', 'bfl_prompt_enhance', 'bfl_flux3_params'],
         grok_api: ['grok_2_image_params'],
         google_api: ['google_gemini_params', 'google_gemini3_params'],
@@ -198,12 +198,14 @@ const APIBackendsConfig = {
     // Ideogram capability-based flags per model
     getIdeogramModelFlags(modelName) {
         let flags = [];
-        if (modelName.includes('V_4')) { flags.push('ideogram_v4_params'); return flags; }
+        if (modelName.includes('ideogram-4-')) { flags.push('ideogram_v46_params', 'ideogram_copyright'); return flags; }
+        if (modelName.includes('V_4')) { flags.push('ideogram_v4_params', 'ideogram_copyright'); return flags; }
         // Model-specific flag
         if (modelName.includes('V_3')) flags.push('ideogram_v3_params');
         else if (modelName.includes('V_2_TURBO')) flags.push('ideogram_v2_params');
         else if (modelName.includes('V_2')) flags.push('ideogram_v2_params');
         else if (modelName.includes('V_1')) flags.push('ideogram_v1_params');
+        flags.push('ideogram_aspect');
         // Style and color palette: V2+ only (not V1)
         if (!modelName.includes('V_1')) flags.push('ideogram_style');
         return flags;
