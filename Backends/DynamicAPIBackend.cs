@@ -252,6 +252,10 @@ public class DynamicAPIBackend : APIAbstractBackend
         else if (providerId is "google_api")
         {
             string cleanName = modelName.Replace("API Models/Google/", "");
+            if (APIProviderRegistry.TryGetModel(modelName, out ModelDefinition googleModel) && googleModel.Modality == ModelModality.Video)
+            {
+                return GoogleRequestBuilder.InteractionsUrl;
+            }
             return $"{baseUrl}/{cleanName}:generateContent";
         }
         else if (providerId is "fal_api")
@@ -267,10 +271,17 @@ public class DynamicAPIBackend : APIAbstractBackend
             }
             return $"{baseUrl}/{cleanName}";
         }
+        else if (providerId is "openai_api")
+        {
+            bool hasOpenAIInputImage = input.TryGet(T2IParamTypes.InitImage, out Image openAIInitImg) && openAIInitImg?.RawData is not null;
+            return hasOpenAIInputImage ? "https://api.openai.com/v1/images/edits" : baseUrl;
+        }
         else if (providerId is "grok_api")
         {
             if (APIProviderRegistry.TryGetModel(modelName, out ModelDefinition grokModel) && grokModel.Modality == ModelModality.Video)
             {
+                if (grokModel.ExtraFlags.Contains("grok_video_edit")) return GrokRequestBuilder.VideoEditUrl;
+                if (grokModel.ExtraFlags.Contains("grok_video_extend")) return GrokRequestBuilder.VideoExtensionUrl;
                 return GrokRequestBuilder.VideoGenerationUrl;
             }
             // Generation takes no input image; source images go to the edits endpoint

@@ -164,7 +164,20 @@ public sealed class OpenAIRequestBuilder : BaseRequestBuilder
             ["n"] = GetNumImages(input),
             ["size"] = SizeForOpenAIModel(input)
         };
-        if (input.TryGet(SwarmUIAPIBackends.QualityParam_GPTImage1, out string quality)) request["quality"] = quality;
+        if (input.TryGet(SwarmUIAPIBackends.QualityParam_GPTImage1, out string quality))
+        {
+            // xhigh and max are documented for the 2.5 models only
+            request["quality"] = quality is "xhigh" or "max" && !modelName.StartsWith("gpt-image-2.5") ? "high" : quality;
+        }
+        if (input.TryGet(SwarmUIAPIBackends.ComplexityParam_GPTImage, out string complexity) && !string.IsNullOrEmpty(complexity) && model.ExtraFlags.Contains("openai_complexity"))
+        {
+            request["complexity"] = complexity;
+        }
+        // Image edits: the edits endpoint takes a JSON images array in place of a source file (see DynamicAPIBackend.GetBaseUrl)
+        if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
+        {
+            request["images"] = new JArray(new JObject { ["image_url"] = $"data:image/png;base64,{Convert.ToBase64String(initImg.RawData)}" });
+        }
         if (input.TryGet(SwarmUIAPIBackends.BackgroundParam_GPTImage1, out string bg)) request["background"] = bg;
         if (input.TryGet(SwarmUIAPIBackends.ModerationParam_GPTImage1, out string mod)) request["moderation"] = mod;
         input.TryGet(SwarmUIAPIBackends.OutputFormatParam_GPTImage1, out string format);
@@ -449,15 +462,26 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.SeedParam_BlackForest, out long seed) && seed >= 0) request["seed"] = seed;
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_BlackForest, out string format)) request["output_format"] = format;
         // Guidance and steps: flux-dev and flux-2-flex both expose them
-        if (modelId is "flux-dev" or "flux-2-flex")
+        if (modelId is "flux-dev")
         {
             if (input.TryGet(SwarmUIAPIBackends.GuidanceParam_BlackForest, out double guidance)) request["guidance"] = guidance;
             if (input.TryGet(SwarmUIAPIBackends.StepsParam_BlackForest, out int steps)) request["steps"] = steps;
         }
-        // Prompt upsampling: FLUX.1 takes prompt_upsampling. FLUX.2 has no toggle here, so its API default (on) applies.
+        else if (modelId is "flux-2-flex")
+        {
+            if (input.TryGet(SwarmUIAPIBackends.GuidanceParam_Flux2Flex, out double flexGuidance)) request["guidance"] = Math.Clamp(flexGuidance, 1.5, 10);
+            if (input.TryGet(SwarmUIAPIBackends.StepsParam_BlackForest, out int flexSteps)) request["steps"] = Math.Clamp(flexSteps, 1, 50);
+        }
+        // Prompt upsampling: FLUX.1 and FLUX.2 [flex] take prompt_upsampling; FLUX.2 [pro] and [max] take disable_pup;
+        // klein has no upsampling.
         if (!modelId.StartsWith("flux-2-"))
         {
             if (input.TryGet(SwarmUIAPIBackends.PromptUpsampling_BlackForest, out bool upsample)) request["prompt_upsampling"] = upsample;
+        }
+        else if (input.TryGet(SwarmUIAPIBackends.PromptUpsamplingParam_Flux2, out bool flux2Upsample))
+        {
+            if (modelId is "flux-2-flex") request["prompt_upsampling"] = flux2Upsample;
+            else if (!flux2Upsample) request["disable_pup"] = true;
         }
         // Raw mode: ultra only
         if (modelId == "flux-pro-1.1-ultra")
@@ -471,9 +495,9 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
             if (modelId is "flux-kontext-pro" or "flux-kontext-max" or "flux-2-pro" or "flux-2-max" or "flux-2-flex" or "flux-2-klein-9b" or "flux-2-klein-4b")
             {
                 request["input_image"] = base64Image;
-                // FLUX.2 takes input_image_2 onward as extra references (Klein: up to input_image_4, others up to input_image_8).
-                int maxInputImages = modelId.StartsWith("flux-2-klein-") ? 4 : 8;
-                if (modelId.StartsWith("flux-2-") && UrlList(input, SwarmUIAPIBackends.RefImageUrlsParam) is JArray extras)
+                // Extra references: FLUX.2 takes input_image_2 onward (klein up to 4, others up to 8); Kontext up to input_image_4.
+                int maxInputImages = modelId.StartsWith("flux-2-klein-") || modelId.StartsWith("flux-kontext-") ? 4 : 8;
+                if (UrlList(input, SwarmUIAPIBackends.RefImageUrlsParam) is JArray extras)
                 {
                     for (int i = 0; i < extras.Count && i + 2 <= maxInputImages; i++)
                     {
@@ -628,13 +652,32 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
     public const string VideoGenerationUrl = "https://api.x.ai/v1/videos/generations";
     private const string VideoPollUrl = "https://api.x.ai/v1/videos/";
 
+    public const string VideoEditUrl = "https://api.x.ai/v1/videos/edits";
+    public const string VideoExtensionUrl = "https://api.x.ai/v1/videos/extensions";
+
+    /// <summary>Edit and extension are separate endpoints that both run on the original grok-imagine-video model.</summary>
     private static JObject BuildVideoRequest(T2IParamInput input, ModelDefinition model)
     {
+        bool edit = model.ExtraFlags.Contains("grok_video_edit");
+        bool extend = model.ExtraFlags.Contains("grok_video_extend");
         JObject request = new()
         {
-            ["model"] = model.Id,
+            ["model"] = edit || extend ? "grok-imagine-video" : model.Id,
             ["prompt"] = input.Get(T2IParamTypes.Prompt)
         };
+        if (edit || extend)
+        {
+            if (!input.TryGet(SwarmUIAPIBackends.VideoUrlParam_FalUtility, out string videoUrl) || string.IsNullOrWhiteSpace(videoUrl))
+            {
+                throw new Exception("Grok video edit and extension need an Input Video URL (.mp4, public URL).");
+            }
+            request["video"] = new JObject { ["url"] = videoUrl.Trim() };
+            if (extend && input.TryGet(SwarmUIAPIBackends.ExtendDurationParam_GrokVideo, out string extra) && int.TryParse(extra, out int more))
+            {
+                request["duration"] = Math.Clamp(more, 2, 10);
+            }
+            return request;
+        }
         bool hasImage = input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null;
         if (hasImage)
         {
@@ -657,6 +700,18 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_GrokVideo, out bool audio) && !audio)
         {
             request["generate_audio"] = false;
+        }
+        if (UrlList(input, SwarmUIAPIBackends.RefImageUrlsParam) is JArray refs)
+        {
+            request["reference_images"] = new JArray(refs.Select(url => new JObject { ["url"] = url }));
+        }
+        if (UrlList(input, SwarmUIAPIBackends.VoicesParam_GrokVideo) is JArray voices)
+        {
+            request["reference_audios"] = new JArray(voices.Take(3).Select(voice => new JObject { ["voice_id"] = voice }));
+        }
+        if (input.TryGet(SwarmUIAPIBackends.LastFrameParam_GrokVideo, out string lastFrame) && !string.IsNullOrWhiteSpace(lastFrame))
+        {
+            request["last_frame"] = new JObject { ["url"] = lastFrame.Trim() };
         }
         return request;
     }
@@ -752,11 +807,43 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
     /// <summary>Checks if a model is a Gemini 3 series image model that supports the imageSize parameter.</summary>
     private static bool IsGemini3Model(string modelId)
     {
-        return modelId is "gemini-3.1-flash-image" or "gemini-3.1-flash-lite-image" or "gemini-nano-banana-2.1" or "gemini-3-pro-image";
+        return modelId is "gemini-3.1-flash-image" or "gemini-3.1-flash-lite-image" or "gemini-nano-banana-2.1" or "gemini-3-pro-image" or "gemini-nano-banana-3";
+    }
+
+    /// <summary>Models documented to accept the extra-wide 1:4, 4:1, 1:8 and 8:1 aspect ratios.</summary>
+    private static bool SupportsExtremeAspects(string modelId)
+    {
+        return modelId is "gemini-nano-banana-3" or "gemini-nano-banana-2.1" or "gemini-3.1-flash-image";
+    }
+
+    public const string InteractionsUrl = "https://generativelanguage.googleapis.com/v1beta/interactions";
+
+    /// <summary>Gemini Omni video goes through the Interactions API: input items, a response_format block, and the finished video
+    /// returned inline as base64 in the model_output step.</summary>
+    private static JObject BuildOmniVideoRequest(T2IParamInput input, ModelDefinition model)
+    {
+        JArray items = [];
+        if (input.TryGet(T2IParamTypes.InitImage, out Image startImage) && startImage?.RawData is not null)
+        {
+            items.Add(new JObject { ["type"] = "image", ["data"] = Convert.ToBase64String(startImage.RawData), ["mime_type"] = "image/png" });
+        }
+        items.Add(new JObject { ["type"] = "text", ["text"] = input.Get(T2IParamTypes.Prompt) });
+        JObject format = new() { ["type"] = "video" };
+        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_Omni, out string aspect) && !string.IsNullOrEmpty(aspect)) format["aspect_ratio"] = aspect;
+        if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_Omni, out string resolution) && !string.IsNullOrEmpty(resolution)) format["resolution"] = resolution;
+        if (input.TryGet(SwarmUIAPIBackends.DurationParam_Omni, out string duration) && int.TryParse(duration, out int seconds))
+        {
+            format["duration"] = $"{Math.Clamp(seconds, 3, 15)}s";
+        }
+        return new JObject { ["model"] = model.Id, ["input"] = items, ["response_format"] = format };
     }
 
     public override JObject BuildRequest(T2IParamInput input, ModelDefinition model, ProviderDefinition provider)
     {
+        if (model.Modality == ModelModality.Video)
+        {
+            return BuildOmniVideoRequest(input, model);
+        }
         JArray parts = new() { new JObject { ["text"] = input.Get(T2IParamTypes.Prompt) } };
         // Image editing: send init image as inline data in contents
         if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
@@ -778,7 +865,8 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
         // Build imageConfig with aspectRatio and optional imageSize
         JObject imageConfig = new();
         bool hasImageConfig = false;
-        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_Google, out string geminiAspect) && !string.IsNullOrEmpty(geminiAspect))
+        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_Google, out string geminiAspect) && !string.IsNullOrEmpty(geminiAspect)
+            && (SupportsExtremeAspects(model.Id) || geminiAspect is not ("1:4" or "4:1" or "1:8" or "8:1")))
         {
             imageConfig["aspectRatio"] = geminiAspect;
             hasImageConfig = true;
@@ -786,7 +874,13 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
         // imageSize: only sent to Gemini 3 series image models
         if (IsGemini3Model(model.Id) && input.TryGet(SwarmUIAPIBackends.ImageSizeParam_GoogleGemini3, out string imageSize) && !string.IsNullOrEmpty(imageSize))
         {
-            imageConfig["imageSize"] = imageSize;
+            // 8K is a Nano Banana 3 tier; everything else tops out at 4K
+            imageConfig["imageSize"] = imageSize == "8K" && model.Id != "gemini-nano-banana-3" ? "4K" : imageSize;
+            hasImageConfig = true;
+        }
+        if (model.ExtraFlags.Contains("google_nb3_params") && input.TryGet(SwarmUIAPIBackends.BackgroundParam_Google, out string background) && background is "opaque" or "transparent")
+        {
+            imageConfig["background"] = background;
             hasImageConfig = true;
         }
         if (hasImageConfig)
@@ -802,11 +896,27 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
 
     public override string GetEndpointUrl(ModelDefinition model, ProviderDefinition provider, T2IParamInput input)
     {
-        return $"{provider.BaseUrl}/{model.Id}:generateContent";
+        return model.Modality == ModelModality.Video ? InteractionsUrl : $"{provider.BaseUrl}/{model.Id}:generateContent";
     }
 
     public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
     {
+        if (response["steps"] is JArray steps)
+        {
+            foreach (JToken step in steps)
+            {
+                if (step["type"]?.ToString() != "model_output" || step["content"] is not JArray content) continue;
+                foreach (JToken item in content)
+                {
+                    string data = item["data"]?.ToString();
+                    if (item["type"]?.ToString() == "video" && !string.IsNullOrEmpty(data))
+                    {
+                        return [DecodeBase64Image(data)];
+                    }
+                }
+            }
+            throw new Exception($"Gemini Omni returned no video (status: {response["status"]}). It may have been blocked by safety filters.");
+        }
         JArray candidates = response["candidates"] as JArray;
         if (candidates is not null && candidates.Count > 0)
         {

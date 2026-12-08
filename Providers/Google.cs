@@ -83,6 +83,35 @@ public sealed class GoogleProvider : IProviderSource
             .WithTags("gemini", "google", "nano-banana-pro", "multimodal", "generative", "thinking", "4k", "professional")
             .WithFeatureFlag("google_gemini3_params")
             .WithFamily("image.google")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("gemini-nano-banana-3")
+            .WithTitle("Gemini Nano Banana 3")
+            .WithDescription("Google's newest image model: 1K to 8K output, transparent backgrounds, extra-wide aspect ratios and up to 14 reference images.")
+            .WithAuthor("Google")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Highest-resolution Google image model; supports a transparent background")
+            .WithTags("gemini", "google", "nano-banana-3", "multimodal", "generative", "thinking", "8k")
+            .WithFeatureFlag("google_gemini3_params")
+            .WithExtraFlags("google_nb3_params")
+            .WithFamily("image.google")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("gemini-omni-1.2-flash")
+            .WithTitle("Gemini Omni Flash 1.2 (Video)")
+            .WithDescription("Google's Gemini Omni video model: text-to-video and image-to-video up to 15 seconds with native audio, up to 4K")
+            .WithAuthor("Google")
+            .WithDimensions(1280, 720)
+            .WithDate("2026")
+            .WithUsageHint("Text-to-video, or supply an Init Image to animate it. Runs on the Gemini Interactions API")
+            .WithTags("gemini", "google", "omni", "video", "audio")
+            .WithFeatureFlag("fal_omni_params")
+            .WithFamily("video.google_omni")
+            .WithInitImage()
             .Build()
     ];
 }

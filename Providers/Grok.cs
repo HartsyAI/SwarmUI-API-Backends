@@ -71,6 +71,7 @@ public sealed class GrokProvider : IProviderSource
             .WithUsageHint("Text-to-video, or supply an Init Image to animate it (output then matches the image's aspect ratio)")
             .WithTags("grok", "xai", "video", "audio")
             .WithFeatureFlag("grok_video_params")
+            .WithExtraFlags("fal_ref_images", "grok_video_15")
             .WithFamily("video.grok_native")
             .WithInitImage()
             .Build(),
@@ -99,9 +100,37 @@ public sealed class GrokProvider : IProviderSource
             .WithUsageHint("Text-to-video, or supply an Init Image to animate it; resolution is capped at 720p")
             .WithTags("grok", "xai", "video", "audio")
             .WithFeatureFlag("grok_video_params")
-            .WithExtraFlags("grok_video_720")
+            .WithExtraFlags("grok_video_720", "fal_ref_images")
             .WithFamily("video.grok_native")
             .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("grok-imagine-video-edit")
+            .WithTitle("Grok Imagine Video Edit")
+            .WithDescription("Edit an existing video from a text instruction. The result keeps the source's length, aspect ratio and resolution (capped at 720p)")
+            .WithAuthor("xAI")
+            .WithDimensions(1280, 720)
+            .WithDate("2026")
+            .WithUsageHint("Set Input Video URL to a public .mp4 (H.264, H.265 or AV1, up to 8.7s) and describe the change")
+            .WithTags("grok", "xai", "video", "editing")
+            .WithFeatureFlag("grok_video_edit_params")
+            .WithExtraFlags("grok_video_edit", "fal_utility_video_params")
+            .WithFamily("video.grok_native")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("grok-imagine-video-extend")
+            .WithTitle("Grok Imagine Video Extend")
+            .WithDescription("Continue an existing video by 2 to 10 seconds, keeping its aspect ratio and resolution (capped at 720p)")
+            .WithAuthor("xAI")
+            .WithDimensions(1280, 720)
+            .WithDate("2026")
+            .WithUsageHint("Set Input Video URL to a public .mp4 (H.264, H.265 or AV1, 2 to 15s) and describe what happens next")
+            .WithTags("grok", "xai", "video", "extension")
+            .WithFeatureFlag("grok_video_extend_params")
+            .WithExtraFlags("grok_video_extend", "fal_utility_video_params")
+            .WithFamily("video.grok_native")
             .Build()
     ];
 }
