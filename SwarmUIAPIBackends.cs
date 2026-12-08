@@ -13,7 +13,7 @@ namespace Hartsy.Extensions.APIBackends;
 public static class APIBackendsPermissions
 {
     public static readonly PermInfoGroup APIBackendsPermGroup = new("APIBackends", "Permissions related to API-based image generation backends.");
-    public static readonly PermInfo PermUseOpenAI = Permissions.Register(new("use_openai", "Use OpenAI APIs", "Allows using OpenAI's DALL-E models for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
+    public static readonly PermInfo PermUseOpenAI = Permissions.Register(new("use_openai", "Use OpenAI APIs", "Allows using OpenAI's GPT Image models for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseIdeogram = Permissions.Register(new("use_ideogram", "Use Ideogram API", "Allows using Ideogram's API for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseBlackForest = Permissions.Register(new("use_blackforest", "Use Black Forest Labs API", "Allows using Black Forest Labs' Flux model APIs for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseGrok = Permissions.Register(new("use_grok", "Use Grok API", "Allows using Grok's API for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
@@ -39,7 +39,7 @@ public class SwarmUIAPIBackends : Extension
     public static T2IParamGroup BlackForestAdvancedGroup;
 
     // OpenAI Parameters
-    public static T2IRegisteredParam<string> SizeParam_GPTImage, SizeParam_GPTImage2;
+    public static T2IRegisteredParam<string> SizeParam_GPTImage2;
 
     // GPT Image 1 Parameters
     public static T2IRegisteredParam<string> QualityParam_GPTImage1;
@@ -47,13 +47,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> ModerationParam_GPTImage1;
     public static T2IRegisteredParam<string> OutputFormatParam_GPTImage1;
     public static T2IRegisteredParam<int> OutputCompressionParam_GPTImage1;
-
-    // GPT Image 1.5 Parameter
-    public static T2IRegisteredParam<string> QualityParam_GPTImage1_5 => QualityParam_GPTImage1;
-    public static T2IRegisteredParam<string> BackgroundParam_GPTImage1_5 => BackgroundParam_GPTImage1;
-    public static T2IRegisteredParam<string> ModerationParam_GPTImage1_5 => ModerationParam_GPTImage1;
-    public static T2IRegisteredParam<string> OutputFormatParam_GPTImage1_5 => OutputFormatParam_GPTImage1;
-    public static T2IRegisteredParam<int> OutputCompressionParam_GPTImage1_5 => OutputCompressionParam_GPTImage1;
 
     // Ideogram Parameters
     public static T2IRegisteredParam<string> StyleParam_Ideogram;
@@ -239,12 +232,7 @@ public class SwarmUIAPIBackends : Extension
         BlackForestGeneralGroup = new("Flux Core Settings", Toggles: false, Open: true, OrderPriority: 40, Description: "Core parameters for Flux image generation.\nFlux models excel at high-quality image generation with strong artistic control.");
         BlackForestAdvancedGroup = new("Flux Advanced Settings", Toggles: true, Open: false, OrderPriority: 41, Description: "Additional options for fine-tuning Flux generations and output processing.");
 
-        // Each GPT Image model family has its own size list.
-        SizeParam_GPTImage = T2IParamTypes.Register<string>(new("GPT Image Output Resolution",
-            "Dimensions of the generated image.", "auto",
-            GetValues: _ => ["auto///Auto (Recommended)", "1024x1024///Square", "1536x1024///Landscape", "1024x1536///Portrait"],
-            OrderPriority: -10, Group: T2IParamTypes.GroupResolution, FeatureFlag: "gpt_image_params"));
-
+        // GPT Image 2 and the 2.5 models share this size list.
         SizeParam_GPTImage2 = T2IParamTypes.Register<string>(new("GPT Image Two Output Resolution",
             "Dimensions of the generated image. GPT Image 2 reaches 2K; edges must be multiples of 16.", "auto",
             GetValues: _ => ["auto///Auto (Recommended)", "1024x1024///Square (1K)", "1536x1024///Landscape (1.5K)", "1024x1536///Portrait (1.5K)", "2048x2048///Square (2K)", "2048x1152///Wide Landscape (2K)", "1152x2048///Tall Portrait (2K)"],
@@ -1095,7 +1083,7 @@ public class SwarmUIAPIBackends : Extension
 
         VideoUrlParam_FalUtility = T2IParamTypes.Register<string>(new("Input Video URL",
             "Publicly accessible URL of the video to process.\n" +
-            "Required by the video utility models (video upscale, video background removal),\n" +
+            "Required by the video utility models (video upscale, video background removal) and Grok Video Edit,\n" +
             "which take a video rather than the Init Image used by the image utilities.",
             "", OrderPriority: -9, Group: T2IParamTypes.GroupSampling, FeatureFlag: "fal_utility_video_params"));
 
@@ -1173,7 +1161,7 @@ public class SwarmUIAPIBackends : Extension
 
         // Model-specific feature flags
         string[] modelFlags = [
-            "flux_2_flex_params", "gpt-image-1.5_params", "gpt_image_params", "openai_image_size",
+            "flux_2_flex_params", "gpt_image_params", "openai_image_size",
             "ideogram_v1_params", "ideogram_v2_params", "ideogram_v3_params", "ideogram_v4_params", "ideogram_style",
             "flux_ultra_params", "flux_pro_params", "flux_dev_params",
             "flux_kontext_pro_params", "flux_kontext_max_params", "flux_2_max_params", "flux_2_pro_params",

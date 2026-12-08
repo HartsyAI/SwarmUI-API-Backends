@@ -30,6 +30,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithUsageHint("Fast, efficient image generation. Legacy: migrate to Nano Banana 2 Lite before March 15, 2027.")
             .WithTags("gemini", "google", "nano-banana", "multimodal", "generative")
             .WithFeatureFlag("google_gemini_params")
+            .WithFamily("image.google")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -42,6 +43,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithUsageHint("Previous Nano Banana 2 model. Nano Banana 2.1 is recommended for new work.")
             .WithTags("gemini", "google", "nano-banana-2", "multimodal", "generative", "thinking", "4k")
             .WithFeatureFlag("google_gemini3_params")
+            .WithFamily("image.google")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -54,6 +56,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithUsageHint("Fastest, lowest-cost Google image model. 1K output only.")
             .WithTags("gemini", "google", "nano-banana-2-lite", "multimodal", "generative", "thinking")
             .WithFeatureFlag("google_gemini3_params")
+            .WithFamily("image.google")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -66,6 +69,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithUsageHint("Recommended Google image model for new work. Up to 4K output and 14 reference images.")
             .WithTags("gemini", "google", "nano-banana-2.1", "multimodal", "generative", "thinking", "4k")
             .WithFeatureFlag("google_gemini3_params")
+            .WithFamily("image.google")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -78,6 +82,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithUsageHint("Professional asset production. Advanced reasoning, high-fidelity text, up to 4K resolution.")
             .WithTags("gemini", "google", "nano-banana-pro", "multimodal", "generative", "thinking", "4k", "professional")
             .WithFeatureFlag("google_gemini3_params")
+            .WithFamily("image.google")
             .Build()
     ];
 }

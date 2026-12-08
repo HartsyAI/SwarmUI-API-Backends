@@ -190,6 +190,48 @@ public sealed class BlackForestLabsProvider : IProviderSource
             .WithFeatureFlag("bfl_flux3_params")
             .WithFamily("video.bfl_flux3")
             .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("flux-3.1-image")
+            .WithTitle("FLUX 3.1")
+            .WithDescription("FLUX 3.1 image generation and editing in one model, with up to 10 reference images and output up to 16 MP")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Text-to-image, or supply an Init Image to edit")
+            .WithTags("flux", "flux3", "editing")
+            .WithFeatureFlag("bfl_api")
+            .WithFamily("image.bfl")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("flux-3-image")
+            .WithTitle("FLUX 3")
+            .WithDescription("FLUX 3 image generation and editing in one model, with up to 10 reference images")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Text-to-image, or supply an Init Image to edit")
+            .WithTags("flux", "flux3", "editing")
+            .WithFeatureFlag("bfl_api")
+            .WithFamily("image.bfl")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("flux-3-image-klein")
+            .WithTitle("FLUX 3 Klein")
+            .WithDescription("FLUX 3 [klein] 5.6B: a compact, fast FLUX 3 image model that also edits from reference images")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Fast generation and editing")
+            .WithTags("flux", "flux3", "klein", "compact")
+            .WithFeatureFlag("bfl_api")
+            .WithFamily("image.bfl")
+            .WithInitImage()
             .Build()
     ];
 }

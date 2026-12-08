@@ -25,6 +25,12 @@ public static class ModelCapabilities
         ["image.nanobanana2"] = ["fal_nb2_params"],
         ["image.aspect"] = ["fal_aspect_image"],
         ["image.aspect_res"] = ["fal_aspect_image", "fal_resolution_image"],
+        // Edit endpoints with a mask: Ideogram V3 Edit requires it; Bria FIBO Edit takes it optionally.
+        ["image.mask_edit"] = ["fal_img_size", "fal_img_common", "fal_t2i_params"],
+        ["image.bria_edit"] = ["fal_img_steps"],
+        ["image.recraft4"] = ["fal_img_size"],
+        ["image.nanobanana21"] = ["fal_nb2_params"],
+        ["image.flux3"] = ["fal_aspect_image", "fal_resolution_image"],
         ["image.recraft"] = ["fal_recraft_params"],
         ["image.bria"] = ["fal_aspect_image", "fal_t2i_params"],
         // FLUX (BFL) image models: size, seed and init image come from core params; BFL's own controls
@@ -35,7 +41,11 @@ public static class ModelCapabilities
         ["utility.image"] = ["fal_utility_params"],
         ["utility.video"] = ["fal_utility_params", "fal_utility_video_params"],
         ["video.kling"] = ["fal_kling_video_params"],
+        ["video.kling_start_image"] = ["fal_kling_video_params"],
+        ["video.kling4"] = ["fal_kling_video_params"],
+        ["video.kling4_i2v"] = ["fal_kling_video_params"],
         ["video.veo"] = ["fal_veo_video_params"],
+        ["video.veo_ref"] = ["fal_veo_video_params", "fal_ref_images"],
         ["video.luma"] = ["fal_luma_video_params"],
         ["video.minimax"] = ["fal_minimax_video_params"],
         ["video.hunyuan"] = ["fal_hunyuan_video_params"],
@@ -70,17 +80,32 @@ public static class ModelCapabilities
         ["video.h3_i2v"] = ["fal_h3_params", "fal_prompt_expansion", "fal_end_image_url"],
         ["video.h3_ref"] = ["fal_h3_params", "fal_h3_ref_aspect", "fal_prompt_expansion", "fal_ref_images", "fal_ref_videos", "fal_ref_audio"],
         ["video.grok"] = ["fal_video_params", "fal_video_audio", "fal_video_negative"],
+        ["video.grok_edit"] = ["fal_utility_video_params"],
 
         // Non-Fal providers keep their own per-model flags on the ModelDefinition.
-        ["image.openai"] = []
+        // OpenAI: size/quality/background/format controls apply to every GPT Image model; the per-model
+        // gpt-image-2_params flag comes from the model's own feature flag.
+        ["image.openai"] = ["gpt_image_params", "openai_image_size"],
+        // Google, Ideogram and Grok carry their params on each model's own feature flag.
+        ["image.google"] = [],
+        ["image.ideogram"] = [],
+        ["image.grok"] = []
     };
+
+    /// <summary>Families of providers whose params are exposed by each model's own feature flag rather than by the
+    /// family. For these, <see cref="FlagsFor"/> also activates the model's declared feature flag.</summary>
+    private static readonly HashSet<string> NativeProviderFamilies =
+    [
+        "image.openai", "image.google", "image.ideogram", "image.grok",
+        "image.bfl", "image.bfl_steps", "video.bfl_flux3"
+    ];
 
     /// <summary>Families whose request builders send a per-call image count. Everything else produces exactly
     /// one result per call, so offering Batch Size for them would be a knob that does nothing.</summary>
     private static readonly HashSet<string> BatchCapableFamilies =
     [
         "image.standard", "image.aspect", "image.aspect_res",
-        "image.qwen2", "image.zimage", "image.nanobanana2", "image.openai", "image.flux2_edit_dev"
+        "image.qwen2", "image.zimage", "image.nanobanana2", "image.nanobanana21", "image.openai", "image.grok", "image.flux2_edit_dev"
     ];
 
     /// <summary>Whether one call to this model can return more than one image.</summary>
@@ -98,6 +123,10 @@ public static class ModelCapabilities
         if (model.SupportsInitImage && model.Modality == ModelModality.Image)
         {
             flags.Add("fal_i2i_params");
+        }
+        if (NativeProviderFamilies.Contains(model.Family) && !string.IsNullOrEmpty(model.FeatureFlag) && !flags.Contains(model.FeatureFlag))
+        {
+            flags.Add(model.FeatureFlag);
         }
         flags.AddRange(model.ExtraFlags);
         return flags;

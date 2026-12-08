@@ -162,26 +162,21 @@ public sealed class OpenAIRequestBuilder : BaseRequestBuilder
             ["prompt"] = input.Get(T2IParamTypes.Prompt),
             ["model"] = modelName,
             ["n"] = GetNumImages(input),
-            ["size"] = SizeForOpenAIModel(input, modelName)
+            ["size"] = SizeForOpenAIModel(input)
         };
         if (input.TryGet(SwarmUIAPIBackends.QualityParam_GPTImage1, out string quality)) request["quality"] = quality;
         if (input.TryGet(SwarmUIAPIBackends.BackgroundParam_GPTImage1, out string bg)) request["background"] = bg;
         if (input.TryGet(SwarmUIAPIBackends.ModerationParam_GPTImage1, out string mod)) request["moderation"] = mod;
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_GPTImage1, out string format)) request["output_format"] = format;
-        if (input.TryGet(SwarmUIAPIBackends.OutputCompressionParam_GPTImage1, out int compression)) request["output_compression"] = compression;
+        input.TryGet(SwarmUIAPIBackends.OutputFormatParam_GPTImage1, out string format);
+        if (format is not null) request["output_format"] = format;
+        // OpenAI only accepts output_compression for jpeg and webp output.
+        if (format is "jpeg" or "webp" && input.TryGet(SwarmUIAPIBackends.OutputCompressionParam_GPTImage1, out int compression)) request["output_compression"] = compression;
         return request;
     }
 
-    /// <summary>GPT Image 1.5 has its own size list; GPT Image 2 and the 2.5 models share the GPT Image 2 list.</summary>
-    private static string SizeForOpenAIModel(T2IParamInput input, string modelName)
-    {
-        T2IRegisteredParam<string> param = modelName switch
-        {
-            "gpt-image-1.5" => SwarmUIAPIBackends.SizeParam_GPTImage,
-            _ => SwarmUIAPIBackends.SizeParam_GPTImage2
-        };
-        return input.TryGet(param, out string size) ? size : "1024x1024";
-    }
+    /// <summary>GPT Image 2 and the 2.5 models share one size list.</summary>
+    private static string SizeForOpenAIModel(T2IParamInput input)
+        => input.TryGet(SwarmUIAPIBackends.SizeParam_GPTImage2, out string size) ? size : "1024x1024";
 
     public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
     {
@@ -363,7 +358,8 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
             return BuildFlux3DirectRequest(input);
         }
         string modelId = model.Id;
-        bool usesAspectRatio = modelId is "flux-pro-1.1-ultra" or "flux-kontext-pro" or "flux-kontext-max";
+        bool isFlux3 = modelId is "flux-3.1-image" or "flux-3-image" or "flux-3-image-klein";
+        bool usesAspectRatio = isFlux3 || modelId is "flux-pro-1.1-ultra" or "flux-kontext-pro" or "flux-kontext-max";
         JObject request = new()
         {
             ["prompt"] = input.Get(T2IParamTypes.Prompt)
@@ -371,13 +367,19 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         // Size: aspect_ratio for ultra/kontext, width+height for others
         if (usesAspectRatio)
         {
-            if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_BlackForest, out string aspectRatio) && aspectRatio != "Custom")
+            if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_BlackForest, out string aspectRatio) && aspectRatio != "Custom"
+                && (!isFlux3 || Flux3AspectRatios.Contains(aspectRatio)))
                 request["aspect_ratio"] = aspectRatio;
         }
         else
         {
             if (input.TryGet(SwarmUIAPIBackends.WidthParam_BlackForest, out int width)) request["width"] = width;
             if (input.TryGet(SwarmUIAPIBackends.HeightParam_BlackForest, out int height)) request["height"] = height;
+        }
+        if (isFlux3)
+        {
+            BuildFlux3ImageRequest(input, request, modelId);
+            return request;
         }
         // Common params
         if (input.TryGet(SwarmUIAPIBackends.SafetyTolerance_BlackForest, out int safety)) request["safety_tolerance"] = safety;
@@ -427,6 +429,38 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
             if (input.TryGet(SwarmUIAPIBackends.ImagePromptStrengthParam_BlackForest, out double strength)) request["image_prompt_strength"] = strength;
         }
         return request;
+    }
+
+    /// <summary>Aspect ratios the FLUX 3 image endpoints accept; anything else is left to the model's 'auto'.</summary>
+    private static readonly HashSet<string> Flux3AspectRatios =
+        ["21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2"];
+
+    /// <summary>FLUX 3 / 3.1 / 3 Klein image models: one endpoint for generation and editing. Reference images go in the
+    /// 'images' array (up to 10); output_format is jpeg or png only; safety_tolerance is 0-4 on the non-Klein models.</summary>
+    private static void BuildFlux3ImageRequest(T2IParamInput input, JObject request, string modelId)
+    {
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_BlackForest, out string format) && format is "jpeg" or "png") request["output_format"] = format;
+        if (modelId == "flux-3-image-klein")
+        {
+            if (input.TryGet(SwarmUIAPIBackends.SeedParam_BlackForest, out long seed) && seed >= 0) request["seed"] = seed;
+        }
+        else if (input.TryGet(SwarmUIAPIBackends.SafetyTolerance_BlackForest, out int safety))
+        {
+            request["safety_tolerance"] = Math.Clamp(safety, 0, 4);
+        }
+        if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
+        {
+            JArray images = new(Convert.ToBase64String(initImg.RawData));
+            if (UrlList(input, SwarmUIAPIBackends.RefImageUrlsParam) is JArray extras)
+            {
+                foreach (JToken extra in extras)
+                {
+                    if (images.Count >= 10) break;
+                    images.Add(extra);
+                }
+            }
+            request["images"] = images;
+        }
     }
 
     /// <summary>FLUX 3 on BFL's own API is a discriminated union on 'mode'. Supplying an Init Image switches
@@ -512,7 +546,7 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
                 }
                 return await DownloadImageFromUrl(sampleUrl);
             }
-            if (status is "Error" or "Request Moderated" or "Content Moderated")
+            if (status is "Error" or "Failed" or "Request Moderated" or "Content Moderated")
             {
                 throw new Exception($"BFL generation failed with status '{status}': {result}");
             }
@@ -672,14 +706,26 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         ["image.zimage"] = (i, r, m) => BuildZImageParams(i, r),
         ["image.nanobanana2"] = (i, r, m) => BuildNanoBanana2Params(i, r),
         ["image.aspect"] = (i, r, m) => BuildAspectRatioImageParams(i, r, m.Id),
+        ["image.aspect_res"] = (i, r, m) => BuildAspectRatioImageParams(i, r, m.Id),
+        // Edit endpoints whose schema differs from image.standard: a required mask_url, or 'instruction' in place of 'prompt'.
+        ["image.mask_edit"] = (i, r, m) => BuildMaskEditImageParams(i, r, m),
+        ["image.bria_edit"] = (i, r, m) => BuildBriaEditParams(i, r, m),
         ["image.recraft"] = (i, r, m) => BuildRecraftImageParams(i, r),
+        ["image.recraft4"] = (i, r, m) => BuildRecraft4ImageParams(i, r),
+        ["image.nanobanana21"] = (i, r, m) => BuildNanoBanana21Params(i, r),
+        ["image.flux3"] = (i, r, m) => BuildFlux3FalImageParams(i, r),
         ["image.bria"] = (i, r, m) => BuildBriaImageParams(i, r),
         ["video.kling"] = (i, r, m) => BuildKlingVideoParams(i, r),
+        ["video.kling_start_image"] = (i, r, m) => BuildKlingStartImageParams(i, r),
+        ["video.kling4"] = (i, r, m) => BuildKling4VideoParams(i, r, aspect: true),
+        ["video.kling4_i2v"] = (i, r, m) => BuildKling4VideoParams(i, r, aspect: false),
         ["video.veo"] = (i, r, m) => BuildVeoVideoParams(i, r),
+        ["video.veo_ref"] = (i, r, m) => BuildVeoRefVideoParams(i, r, m),
         ["video.luma"] = (i, r, m) => BuildLumaVideoParams(i, r),
         ["video.minimax"] = (i, r, m) => BuildMiniMaxVideoParams(i, r),
         ["video.hunyuan"] = (i, r, m) => BuildHunyuanVideoParams(i, r),
         ["video.grok"] = (i, r, m) => BuildGrokVideoParams(i, r),
+        ["video.grok_edit"] = (i, r, m) => BuildGrokVideoEditParams(i, r, m),
         ["video.seedance1"] = (i, r, m) => BuildSeedance1VideoParams(i, r),
         ["video.seedance2"] = (i, r, m) =>
         {
@@ -860,6 +906,68 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_FalAspect, out string format)) request["output_format"] = format;
     }
 
+    /// <summary>Converts the Mask Image param to a data URL, or null when none is set.</summary>
+    private static string MaskDataUrl(T2IParamInput input)
+        => input.TryGet(T2IParamTypes.MaskImage, out Image mask) && mask?.RawData is not null
+            ? $"data:image/png;base64,{Convert.ToBase64String(mask.RawData)}" : null;
+
+    /// <summary>Ideogram V3 Edit on fal: the standard image params plus a mask_url, which the endpoint requires.</summary>
+    private static void BuildMaskEditImageParams(T2IParamInput input, JObject request, ModelDefinition model)
+    {
+        BuildStandardImageParams(input, request);
+        request["mask_url"] = MaskDataUrl(input) ?? throw new Exception($"{model.Title} requires a Mask Image to mark the area to edit.");
+    }
+
+    /// <summary>Bria FIBO Edit: takes 'instruction' instead of 'prompt', plus an optional mask_url and steps_num.</summary>
+    private static void BuildBriaEditParams(T2IParamInput input, JObject request, ModelDefinition model)
+    {
+        if (request.Remove("prompt", out JToken prompt)) request["instruction"] = prompt;
+        if (MaskDataUrl(input) is string mask) request["mask_url"] = mask;
+        if (input.TryGet(SwarmUIAPIBackends.NumInferenceStepsParam_Fal, out int steps)) request["steps_num"] = steps;
+    }
+
+    /// <summary>Recraft V4.1: image_size only. The V3 style presets are not part of its schema.</summary>
+    private static void BuildRecraft4ImageParams(T2IParamInput input, JObject request)
+    {
+        request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "square_hd";
+    }
+
+    /// <summary>Nano Banana 2.1: the Nano Banana 2 controls, except that 2.1 has no 0.5K resolution.</summary>
+    private static void BuildNanoBanana21Params(T2IParamInput input, JObject request)
+    {
+        BuildNanoBanana2Params(input, request);
+        if (request["resolution"]?.ToString() == "0.5K")
+        {
+            request.Remove("resolution");
+        }
+    }
+
+    /// <summary>FLUX 3 / 3.1 on fal: aspect_ratio, a lowercase 1k/2k/4k resolution, and jpeg or png output.
+    /// Edit endpoints take the init image as image_urls, which AttachInputMedia already sets.</summary>
+    private static void BuildFlux3FalImageParams(T2IParamInput input, JObject request)
+    {
+        // The generic aspect list also offers 9:21, which FLUX 3 does not accept.
+        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspect) && aspect != "9:21") request["aspect_ratio"] = aspect;
+        if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_FalImage, out string resolution)) request["resolution"] = resolution.ToLowerInvariant();
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_FalAspect, out string format) && format is "jpeg" or "png") request["output_format"] = format;
+        request.Remove("image_url");
+    }
+
+    /// <summary>Kling 4.0: integer duration (3-30), aspect_ratio on text-to-video, and start_image_url on image-to-video.
+    /// No audio, negative prompt or seed in its schema.</summary>
+    private static void BuildKling4VideoParams(T2IParamInput input, JObject request, bool aspect)
+    {
+        PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_Kling);
+        if (aspect)
+        {
+            Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Kling);
+        }
+        else if (request.Remove("image_url", out JToken start))
+        {
+            request["start_image_url"] = start;
+        }
+    }
+
     /// <summary>Recraft V3: image_size + style, NO steps/guidance/seed.</summary>
     private static void BuildRecraftImageParams(T2IParamInput input, JObject request)
     {
@@ -900,6 +1008,28 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_Kling, out string negPrompt) && !string.IsNullOrEmpty(negPrompt))
         {
             request["negative_prompt"] = negPrompt;
+        }
+    }
+
+    /// <summary>Kling V3 image-to-video: the first frame goes in start_image_url, and there is no aspect_ratio (it follows the image).</summary>
+    private static void BuildKlingStartImageParams(T2IParamInput input, JObject request)
+    {
+        BuildKlingVideoParams(input, request);
+        request.Remove("aspect_ratio");
+        if (request.Remove("image_url", out JToken start)) request["start_image_url"] = start;
+    }
+
+    /// <summary>Veo 3.1 reference-to-video: requires image_urls. The schema has no negative_prompt or seed.</summary>
+    private static void BuildVeoRefVideoParams(T2IParamInput input, JObject request, ModelDefinition model)
+    {
+        Put(input, request, "duration", SwarmUIAPIBackends.DurationParam_Veo);
+        Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Veo);
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Veo);
+        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_Veo, out bool genAudio)) request["generate_audio"] = genAudio;
+        AddReferenceUrls(input, request, "image_urls", null, null);
+        if (!request.ContainsKey("image_urls"))
+        {
+            throw new Exception($"{model.Title} requires at least one Reference Image URL.");
         }
     }
 
@@ -1068,6 +1198,16 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
     private static void BuildKlingTurboVideoParams(T2IParamInput input, JObject request)
     {
         Put(input, request, "duration", SwarmUIAPIBackends.DurationParam_KlingTurbo);
+    }
+
+    /// <summary>Grok Imagine Video Edit: edits an existing video, so video_url is required and there is no image input.</summary>
+    private static void BuildGrokVideoEditParams(T2IParamInput input, JObject request, ModelDefinition model)
+    {
+        if (!input.TryGet(SwarmUIAPIBackends.VideoUrlParam_FalUtility, out string videoUrl) || string.IsNullOrEmpty(videoUrl))
+        {
+            throw new Exception($"{model.Title} requires an Input Video URL.");
+        }
+        request["video_url"] = videoUrl;
     }
 
     /// <summary>Grok Imagine Video: duration, aspect_ratio, generate_audio, negative_prompt, seed</summary>

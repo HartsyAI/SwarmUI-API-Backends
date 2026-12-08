@@ -26,16 +26,9 @@ public sealed class FalProvider : IProviderSource
         .AddModels(BriaModels)
         .AddModels(ByteDanceModels)
         .AddModels(HiDreamModels)
-        .AddModels(OmniGenModels)
-        .AddModels(AuraFlowModels)
-        .AddModels(LuminaModels)
         .AddModels(SanaModels)
-        .AddModels(PlaygroundModels)
-        .AddModels(KolorsModels)
         .AddModels(MiniMaxImageModels)
         .AddModels(HunyuanImageModels)
-        .AddModels(UNOModels)
-        .AddModels(InstantCharacterModels)
         .AddModels(SeedanceVideoModels)
         .AddModels(MiniMaxVideoModels)
         .AddModels(PixVerseModels)
@@ -44,11 +37,7 @@ public sealed class FalProvider : IProviderSource
         .AddModels(WanModels)
         .AddModels(LTXModels)
         .AddModels(ViduModels)
-        .AddModels(HunyuanVideoModels)
-        .AddModels(LumaModels)
-        .AddModels(PikaModels)
-        .AddModels(KandinskyModels)
-        .AddModels(CogVideoXModels)
+        .AddModels(AdditionalModels)
         .AddModels(UtilityModels)
         .Build();
 
@@ -370,7 +359,7 @@ public sealed class FalProvider : IProviderSource
             .WithUsageHint("Precise image editing with text rendering")
             .WithTags("ideogram", "image-to-image", "image-editing", "v3")
             .WithFeatureFlag("fal_i2i_params")
-            .WithFamily("image.standard")
+            .WithFamily("image.mask_edit")
             .WithInitImage()
             .Build(),
         ModelDefinitionBuilder.Create()
@@ -424,20 +413,6 @@ public sealed class FalProvider : IProviderSource
             .WithFamily("image.standard")
             .Build(),
         ModelDefinitionBuilder.Create()
-            .WithId("StabilityAI/sd-v35-medium")
-            .WithEndpointOverride("fal-ai/stable-diffusion-v35-medium")
-            .WithTitle("Stable Diffusion 3.5 Medium")
-            .WithDescription("Balanced SD 3.5 model with 2.5B parameters")
-            .WithAuthor("Stability AI")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/StabilityAI/sd-v35-medium.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Good balance of quality and speed")
-            .WithTags("stable-diffusion", "text-to-image", "sd35")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .Build(),
-        ModelDefinitionBuilder.Create()
             .WithId("StabilityAI/sdxl-lightning")
             .WithEndpointOverride("fal-ai/fast-lightning-sdxl")
             .WithTitle("SDXL Lightning")
@@ -451,20 +426,6 @@ public sealed class FalProvider : IProviderSource
             .WithFeatureFlag("fal_t2i_params")
             .WithFamily("image.standard")
             .Build(),
-        ModelDefinitionBuilder.Create()
-            .WithId("StabilityAI/sd-v3-medium")
-            .WithEndpointOverride("fal-ai/stable-diffusion-v3-medium")
-            .WithTitle("Stable Diffusion 3.0 Medium")
-            .WithDescription("SD 3.0 Medium model with improved text rendering")
-            .WithAuthor("Stability AI")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/StabilityAI/sd-v3-medium.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Good text rendering with balanced quality")
-            .WithTags("stable-diffusion", "text-to-image", "sd3")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .Build()
     ];
 
     #endregion
@@ -543,8 +504,7 @@ public sealed class FalProvider : IProviderSource
             .WithUsageHint("Video editing with text guidance")
             .WithTags("grok", "xai", "video-to-video", "video", "editing")
             .WithFeatureFlag("fal_video_params")
-            .WithFamily("video.grok")
-            .WithInitImage()
+            .WithFamily("video.grok_edit")
             .Build()
     ];
 
@@ -642,21 +602,6 @@ public sealed class FalProvider : IProviderSource
             .WithInitImage()
             .Build(),
         ModelDefinitionBuilder.Create()
-            .WithId("Google/gemini-flash-edit")
-            .WithEndpointOverride("fal-ai/gemini-flash-edit")
-            .WithTitle("Gemini Flash Edit")
-            .WithDescription("Google Gemini-powered image editing")
-            .WithAuthor("Google")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Google/gemini-flash-edit.jpg")
-            .WithDate("2025")
-            .WithUsageHint("AI-powered image editing with Gemini")
-            .WithTags("google", "image-to-image", "image-editing", "gemini")
-            .WithFeatureFlag("fal_i2i_params")
-            .WithFamily("image.standard")
-            .WithInitImage()
-            .Build(),
-        ModelDefinitionBuilder.Create()
             .WithId("Google/veo-3-t2v")
             .WithEndpointOverride("fal-ai/veo3")
             .WithTitle("Veo 3 (T2V)")
@@ -673,7 +618,7 @@ public sealed class FalProvider : IProviderSource
         ModelDefinitionBuilder.Create()
             .WithId("Google/veo-3.1-ref-t2v")
             .WithEndpointOverride("fal-ai/veo3.1/reference-to-video")
-            .WithTitle("Veo 3.1 Reference (T2V)")
+            .WithTitle("Veo 3.1 Reference (Ref2V)")
             .WithDescription("Generate videos from reference images using Google's Veo 3.1")
             .WithAuthor("Google DeepMind")
             .WithDimensions(1920, 1080)
@@ -682,7 +627,7 @@ public sealed class FalProvider : IProviderSource
             .WithUsageHint("Reference-guided video generation")
             .WithTags("google", "veo", "image-to-video", "video", "reference")
             .WithFeatureFlag("fal_veo_video_params")
-            .WithFamily("video.veo")
+            .WithFamily("video.veo_ref")
             .Build()
     ];
 
@@ -848,7 +793,7 @@ public sealed class FalProvider : IProviderSource
             .WithUsageHint("Cinematic image-to-video generation")
             .WithTags("kling", "image-to-video", "video", "v3", "pro")
             .WithFeatureFlag("fal_kling_video_params")
-            .WithFamily("video.kling")
+            .WithFamily("video.kling_start_image")
             .WithInitImage()
             .Build(),
         ModelDefinitionBuilder.Create()
@@ -877,7 +822,7 @@ public sealed class FalProvider : IProviderSource
             .WithUsageHint("Cost-effective cinematic image-to-video")
             .WithTags("kling", "image-to-video", "video", "v3", "standard")
             .WithFeatureFlag("fal_kling_video_params")
-            .WithFamily("video.kling")
+            .WithFamily("video.kling_start_image")
             .WithInitImage()
             .Build(),
         ModelDefinitionBuilder.Create()
@@ -965,7 +910,7 @@ public sealed class FalProvider : IProviderSource
             .WithUsageHint("Commercially safe precise image editing")
             .WithTags("bria", "image-to-image", "enterprise", "licensed", "image-editing")
             .WithFeatureFlag("fal_i2i_params")
-            .WithFamily("image.standard")
+            .WithFamily("image.bria_edit")
             .WithInitImage()
             .Build()
     ];
@@ -1279,20 +1224,6 @@ public sealed class FalProvider : IProviderSource
             .WithFamily("image.standard")
             .Build(),
         ModelDefinitionBuilder.Create()
-            .WithId("HiDream/hidream-i1-dev")
-            .WithEndpointOverride("fal-ai/hidream-i1-dev")
-            .WithTitle("HiDream I1 Dev")
-            .WithDescription("HiDream I1 developer model with 17B parameters")
-            .WithAuthor("HiDream")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/HiDream/hidream-i1-dev.jpg")
-            .WithDate("2025")
-            .WithUsageHint("High-quality developer-focused generation")
-            .WithTags("hidream", "text-to-image", "open-source")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .Build(),
-        ModelDefinitionBuilder.Create()
             .WithId("HiDream/hidream-i1-fast")
             .WithEndpointOverride("fal-ai/hidream-i1-fast")
             .WithTitle("HiDream I1 Fast")
@@ -1316,73 +1247,6 @@ public sealed class FalProvider : IProviderSource
             .WithDate("2026")
             .WithUsageHint("High-resolution text-to-image")
             .WithTags("hidream", "text-to-image")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .Build()
-    ];
-
-    #endregion
-
-    #region OmniGen
-
-    private static IEnumerable<ModelDefinition> OmniGenModels =>
-    [
-        ModelDefinitionBuilder.Create()
-            .WithId("OmniGen/omnigen-v1")
-            .WithEndpointOverride("fal-ai/omnigen-v1")
-            .WithTitle("OmniGen V1")
-            .WithDescription("Unified model for multi-modal generation, editing, virtual try-on, and more")
-            .WithAuthor("OmniGen")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/OmniGen/omnigen-v1.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Multi-task image generation and editing")
-            .WithTags("omnigen", "text-to-image", "image-editing", "multi-modal")
-            .WithFeatureFlag("fal_i2i_params")
-            .WithFamily("image.standard")
-            .WithInitImage()
-            .Build()
-    ];
-
-    #endregion
-
-    #region AuraFlow
-
-    private static IEnumerable<ModelDefinition> AuraFlowModels =>
-    [
-        ModelDefinitionBuilder.Create()
-            .WithId("AuraFlow/aura-flow")
-            .WithEndpointOverride("fal-ai/aura-flow")
-            .WithTitle("AuraFlow v0.3")
-            .WithDescription("Open-source flow-based text-to-image with SOTA GenEval results")
-            .WithAuthor("Fal.ai")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/AuraFlow/aura-flow.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Flow-based generation with excellent prompt following")
-            .WithTags("auraflow", "text-to-image", "open-source", "flow")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .Build()
-    ];
-
-    #endregion
-
-    #region Lumina
-
-    private static IEnumerable<ModelDefinition> LuminaModels =>
-    [
-        ModelDefinitionBuilder.Create()
-            .WithId("Lumina/lumina-image-v2")
-            .WithEndpointOverride("fal-ai/lumina-image/v2")
-            .WithTitle("Lumina Image V2")
-            .WithDescription("Lumina Image V2 text-to-image generation model")
-            .WithAuthor("Lumina")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Lumina/lumina-image-v2.jpg")
-            .WithDate("2025")
-            .WithUsageHint("High-quality image generation")
-            .WithTags("lumina", "text-to-image")
             .WithFeatureFlag("fal_t2i_params")
             .WithFamily("image.standard")
             .Build()
@@ -1419,50 +1283,6 @@ public sealed class FalProvider : IProviderSource
             .WithDate("2025")
             .WithUsageHint("High-quality fast generation")
             .WithTags("sana", "text-to-image")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .Build()
-    ];
-
-    #endregion
-
-    #region Playground
-
-    private static IEnumerable<ModelDefinition> PlaygroundModels =>
-    [
-        ModelDefinitionBuilder.Create()
-            .WithId("Playground/playground-v2.5")
-            .WithEndpointOverride("fal-ai/playground-v25")
-            .WithTitle("Playground v2.5")
-            .WithDescription("Playground AI's v2.5 text-to-image model with aesthetic focus")
-            .WithAuthor("Playground AI")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Playground/playground-v2.5.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Aesthetic-focused image generation")
-            .WithTags("playground", "text-to-image", "aesthetic")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .Build()
-    ];
-
-    #endregion
-
-    #region Kolors
-
-    private static IEnumerable<ModelDefinition> KolorsModels =>
-    [
-        ModelDefinitionBuilder.Create()
-            .WithId("Kolors/kolors")
-            .WithEndpointOverride("fal-ai/kolors")
-            .WithTitle("Kolors")
-            .WithDescription("Kuaishou's text-to-image model with bilingual support")
-            .WithAuthor("Kuaishou")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Kolors/kolors.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Bilingual English/Chinese image generation")
-            .WithTags("kolors", "text-to-image", "bilingual")
             .WithFeatureFlag("fal_t2i_params")
             .WithFamily("image.standard")
             .Build()
@@ -1509,52 +1329,6 @@ public sealed class FalProvider : IProviderSource
             .WithTags("hunyuan", "text-to-image", "tencent", "open-source")
             .WithFeatureFlag("fal_t2i_params")
             .WithFamily("image.standard")
-            .Build()
-    ];
-
-    #endregion
-
-    #region UNO
-
-    private static IEnumerable<ModelDefinition> UNOModels =>
-    [
-        ModelDefinitionBuilder.Create()
-            .WithId("UNO/uno")
-            .WithEndpointOverride("fal-ai/uno")
-            .WithTitle("UNO")
-            .WithDescription("UNO style transfer and image generation model")
-            .WithAuthor("Fal.ai")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/UNO/uno.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Style transfer and generation")
-            .WithTags("uno", "text-to-image", "style-transfer")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .WithInitImage()
-            .Build()
-    ];
-
-    #endregion
-
-    #region Instant Character
-
-    private static IEnumerable<ModelDefinition> InstantCharacterModels =>
-    [
-        ModelDefinitionBuilder.Create()
-            .WithId("InstantCharacter/instant-character")
-            .WithEndpointOverride("fal-ai/instant-character")
-            .WithTitle("Instant Character")
-            .WithDescription("Generate consistent character images from reference photos")
-            .WithAuthor("Fal.ai")
-            .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/Fal/InstantCharacter/instant-character.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Character-consistent image generation")
-            .WithTags("instant-character", "text-to-image", "character")
-            .WithFeatureFlag("fal_t2i_params")
-            .WithFamily("image.standard")
-            .WithInitImage()
             .Build()
     ];
 
@@ -2054,186 +1828,337 @@ public sealed class FalProvider : IProviderSource
 
     #endregion
 
-    #region Hunyuan (Video)
+    #region Added Dec 2026
 
-    private static IEnumerable<ModelDefinition> HunyuanVideoModels =>
+    private static IEnumerable<ModelDefinition> AdditionalModels =>
     [
         ModelDefinitionBuilder.Create()
-            .WithId("Hunyuan/hunyuan-video-t2v")
-            .WithEndpointOverride("fal-ai/hunyuan-video")
-            .WithTitle("Hunyuan Video (T2V)")
-            .WithDescription("Tencent's open video generation model with high visual quality and motion diversity")
-            .WithAuthor("Tencent")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Hunyuan/hunyuan-video-t2v.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Open-source text-to-video generation")
-            .WithTags("hunyuan", "tencent", "text-to-video", "video", "open-source")
-            .WithFeatureFlag("fal_hunyuan_video_params")
-            .WithFamily("video.hunyuan")
+            .WithId("BFL/FLUX2/flux-2-klein-4b")
+            .WithEndpointOverride("fal-ai/flux-2/klein/4b")
+            .WithTitle("FLUX.2 [klein] 4B")
+            .WithDescription("FLUX.2 [klein] 4B text-to-image model from Black Forest Labs, built for high-volume, sub-second generation")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Fastest FLUX.2 text-to-image")
+            .WithTags("flux", "text-to-image", "flux2", "klein")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.flux2")
             .Build(),
-        ModelDefinitionBuilder.Create()
-            .WithId("Hunyuan/hunyuan-video-i2v")
-            .WithEndpointOverride("fal-ai/hunyuan-video-image-to-video")
-            .WithTitle("Hunyuan Video (I2V)")
-            .WithDescription("Tencent's image-to-video generation with high visual quality")
-            .WithAuthor("Tencent")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Hunyuan/hunyuan-video-i2v.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Open-source image-to-video generation")
-            .WithTags("hunyuan", "tencent", "image-to-video", "video", "open-source")
-            .WithFeatureFlag("fal_hunyuan_video_params")
-            .WithFamily("video.hunyuan")
-            .WithInitImage()
-            .Build()
-    ];
 
-    #endregion
-
-    #region Luma (Dream Machine)
-
-    private static IEnumerable<ModelDefinition> LumaModels =>
-    [
         ModelDefinitionBuilder.Create()
-            .WithId("Luma/ray-2-t2v")
-            .WithEndpointOverride("fal-ai/luma-dream-machine/ray-2")
-            .WithTitle("Luma Ray 2 (T2V)")
-            .WithDescription("Luma Dream Machine Ray 2 text-to-video generation")
-            .WithAuthor("Luma AI")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Luma/ray-2-t2v.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Premium text-to-video generation")
-            .WithTags("luma", "ray2", "text-to-video", "video")
-            .WithFeatureFlag("fal_luma_video_params")
-            .WithFamily("video.luma")
-            .Build(),
-        ModelDefinitionBuilder.Create()
-            .WithId("Luma/ray-2-i2v")
-            .WithEndpointOverride("fal-ai/luma-dream-machine/ray-2/image-to-video")
-            .WithTitle("Luma Ray 2 (I2V)")
-            .WithDescription("Luma Dream Machine Ray 2 image-to-video generation")
-            .WithAuthor("Luma AI")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Luma/ray-2-i2v.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Premium image-to-video generation")
-            .WithTags("luma", "ray2", "image-to-video", "video")
-            .WithFeatureFlag("fal_luma_video_params")
-            .WithFamily("video.luma")
+            .WithId("BFL/FLUX2/flux-2-klein-4b-edit")
+            .WithEndpointOverride("fal-ai/flux-2/klein/4b/edit")
+            .WithTitle("FLUX.2 [klein] 4B Edit")
+            .WithDescription("FLUX.2 [klein] 4B image editing from natural language instructions")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Fast, low-cost image editing")
+            .WithTags("flux", "image-to-image", "editing", "flux2", "klein")
+            .WithFeatureFlag("fal_i2i_params")
+            .WithFamily("image.flux2_edit")
             .WithInitImage()
             .Build(),
+
         ModelDefinitionBuilder.Create()
-            .WithId("Luma/ray-2-flash-t2v")
-            .WithEndpointOverride("fal-ai/luma-dream-machine/ray-2-flash")
-            .WithTitle("Luma Ray 2 Flash (T2V)")
-            .WithDescription("Fast Luma Dream Machine Ray 2 text-to-video")
-            .WithAuthor("Luma AI")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Luma/ray-2-flash-t2v.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Fast text-to-video generation")
-            .WithTags("luma", "ray2", "text-to-video", "video", "fast")
-            .WithFeatureFlag("fal_luma_video_params")
-            .WithFamily("video.luma")
+            .WithId("BFL/FLUX3/flux-3-1-t2i")
+            .WithEndpointOverride("blackforestlabs/flux-3.1/text-to-image")
+            .WithTitle("FLUX 3.1")
+            .WithDescription("Black Forest Labs' newest image model, with 1K to 4K output")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Best FLUX quality; set resolution for 2K or 4K")
+            .WithTags("flux", "flux3", "text-to-image")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.flux3")
             .Build(),
+
         ModelDefinitionBuilder.Create()
-            .WithId("Luma/ray-2-flash-i2v")
-            .WithEndpointOverride("fal-ai/luma-dream-machine/ray-2-flash/image-to-video")
-            .WithTitle("Luma Ray 2 Flash (I2V)")
-            .WithDescription("Fast Luma Dream Machine Ray 2 image-to-video")
-            .WithAuthor("Luma AI")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Luma/ray-2-flash-i2v.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Fast image-to-video generation")
-            .WithTags("luma", "ray2", "image-to-video", "video", "fast")
-            .WithFeatureFlag("fal_luma_video_params")
-            .WithFamily("video.luma")
+            .WithId("BFL/FLUX3/flux-3-1-edit")
+            .WithEndpointOverride("blackforestlabs/flux-3.1/edit-image")
+            .WithTitle("FLUX 3.1 Edit")
+            .WithDescription("FLUX 3.1 image editing with reference images")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Edit or combine reference images with a prompt")
+            .WithTags("flux", "flux3", "image-editing")
+            .WithFeatureFlag("fal_i2i_params")
+            .WithFamily("image.flux3")
             .WithInitImage()
-            .Build()
-    ];
+            .Build(),
 
-    #endregion
-
-    #region Pika
-
-    private static IEnumerable<ModelDefinition> PikaModels =>
-    [
         ModelDefinitionBuilder.Create()
-            .WithId("Pika/pika-v2.2-t2v")
-            .WithEndpointOverride("fal-ai/pika/v2.2/text-to-video")
-            .WithTitle("Pika 2.2 (T2V)")
-            .WithDescription("Pika v2.2 text-to-video generation with HD support")
-            .WithAuthor("Pika")
+            .WithId("BFL/FLUX3/flux-3-t2i")
+            .WithEndpointOverride("blackforestlabs/flux-3/text-to-image")
+            .WithTitle("FLUX 3")
+            .WithDescription("FLUX 3 text-to-image with 768px to 4K output")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("flux", "flux3", "text-to-image")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.flux3")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("BFL/FLUX3/flux-3-edit")
+            .WithEndpointOverride("blackforestlabs/flux-3/edit-image")
+            .WithTitle("FLUX 3 Edit")
+            .WithDescription("FLUX 3 image editing with reference images")
+            .WithAuthor("Black Forest Labs")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("flux", "flux3", "image-editing")
+            .WithFeatureFlag("fal_i2i_params")
+            .WithFamily("image.flux3")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Google/nano-banana-2-edit")
+            .WithEndpointOverride("fal-ai/nano-banana-2/edit")
+            .WithTitle("Nano Banana 2 Edit")
+            .WithDescription("Google's Gemini 3.1 Flash Image editing with reasoning-guided edits and multiple reference images")
+            .WithAuthor("Google")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("google", "gemini", "nano-banana", "image-editing")
+            .WithFeatureFlag("fal_i2i_params")
+            .WithFamily("image.nanobanana2")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Google/nano-banana-2-1")
+            .WithEndpointOverride("google/nano-banana-2.1")
+            .WithTitle("Nano Banana 2.1")
+            .WithDescription("Google's Nano Banana 2.1: configurable thinking, 1K to 4K output and up to 14 reference images")
+            .WithAuthor("Google")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Google's recommended image model for new work")
+            .WithTags("google", "gemini", "nano-banana", "text-to-image")
+            .WithFamily("image.nanobanana21")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Google/nano-banana-2-1-edit")
+            .WithEndpointOverride("google/nano-banana-2.1/edit")
+            .WithTitle("Nano Banana 2.1 Edit")
+            .WithDescription("Nano Banana 2.1 image editing with up to 14 reference images")
+            .WithAuthor("Google")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("google", "gemini", "nano-banana", "image-editing")
+            .WithFeatureFlag("fal_i2i_params")
+            .WithFamily("image.nanobanana21")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("ByteDance/seedream-v5-5")
+            .WithEndpointOverride("bytedance/seedream/v5.5/text-to-image")
+            .WithTitle("Seedream 5.5")
+            .WithDescription("ByteDance's Seedream 5.5 text-to-image model")
+            .WithAuthor("ByteDance")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("bytedance", "seedream", "text-to-image")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.standard")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("ByteDance/seedream-v5-5-edit")
+            .WithEndpointOverride("bytedance/seedream/v5.5/edit")
+            .WithTitle("Seedream 5.5 (Edit)")
+            .WithDescription("ByteDance's Seedream 5.5 image editing model")
+            .WithAuthor("ByteDance")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("bytedance", "seedream", "image-editing")
+            .WithFeatureFlag("fal_i2i_params")
+            .WithFamily("image.standard")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Ideogram/ideogram-v4-5")
+            .WithEndpointOverride("ideogram/v4.5")
+            .WithTitle("Ideogram 4.5")
+            .WithDescription("Ideogram 4.5 with strong text rendering and quality tiers")
+            .WithAuthor("Ideogram")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("ideogram", "text-to-image", "text-rendering", "v4")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.standard")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Ideogram/ideogram-v4-6")
+            .WithEndpointOverride("ideogram/v4.6")
+            .WithTitle("Ideogram 4.6")
+            .WithDescription("Ideogram's newest model, with strong text rendering")
+            .WithAuthor("Ideogram")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("ideogram", "text-to-image", "text-rendering", "v4")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.standard")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Grok/grok-imagine-image-v2")
+            .WithEndpointOverride("xai/grok-imagine-image/v2.0/text-to-image")
+            .WithTitle("Grok Imagine Image 2.0")
+            .WithDescription("xAI's Grok Imagine Image 2.0, the recommended Grok image model")
+            .WithAuthor("xAI")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("grok", "xai", "text-to-image")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.aspect")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Grok/grok-imagine-image-v2-edit")
+            .WithEndpointOverride("xai/grok-imagine-image/v2.0/edit")
+            .WithTitle("Grok Imagine Image 2.0 Edit")
+            .WithDescription("Edit images with xAI's Grok Imagine Image 2.0")
+            .WithAuthor("xAI")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("grok", "xai", "image-editing")
+            .WithFeatureFlag("fal_i2i_params")
+            .WithFamily("image.aspect")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Recraft/recraft-v4-1")
+            .WithEndpointOverride("fal-ai/recraft/v4.1/text-to-image")
+            .WithTitle("Recraft V4.1")
+            .WithDescription("Recraft V4.1 text-to-image with strong typography and brand-consistent output")
+            .WithAuthor("Recraft")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("recraft", "text-to-image", "typography")
+            .WithFeatureFlag("fal_t2i_params")
+            .WithFamily("image.recraft4")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Google/veo-3.1-lite-t2v")
+            .WithEndpointOverride("fal-ai/veo3.1/lite")
+            .WithTitle("Veo 3.1 Lite (T2V)")
+            .WithDescription("Lower-cost Veo 3.1 text-to-video with audio")
+            .WithAuthor("Google DeepMind")
+            .WithDimensions(1920, 1080)
+            .WithDate("2026")
+            .WithTags("google", "veo", "text-to-video", "video", "audio")
+            .WithFeatureFlag("fal_veo_video_params")
+            .WithFamily("video.veo")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Google/veo-3.1-lite-i2v")
+            .WithEndpointOverride("fal-ai/veo3.1/lite/image-to-video")
+            .WithTitle("Veo 3.1 Lite (I2V)")
+            .WithDescription("Lower-cost Veo 3.1 image-to-video with audio")
+            .WithAuthor("Google DeepMind")
+            .WithDimensions(1920, 1080)
+            .WithDate("2026")
+            .WithTags("google", "veo", "image-to-video", "video", "audio")
+            .WithFeatureFlag("fal_veo_video_params")
+            .WithFamily("video.veo")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Grok/grok-imagine-video-v1-5-t2v")
+            .WithEndpointOverride("xai/grok-imagine-video/v1.5/text-to-video")
+            .WithTitle("Grok Imagine Video 1.5 (T2V)")
+            .WithDescription("xAI's Grok Imagine Video 1.5 text-to-video with audio, up to 1080p")
+            .WithAuthor("xAI")
             .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Pika/pika-v2.2-t2v.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Creative text-to-video generation")
-            .WithTags("pika", "text-to-video", "video")
+            .WithDate("2026")
+            .WithTags("grok", "xai", "text-to-video", "video", "audio")
             .WithFeatureFlag("fal_video_params")
-            .WithFamily("video.pika")
+            .WithFamily("video.grok")
             .Build(),
+
         ModelDefinitionBuilder.Create()
-            .WithId("Pika/pika-v2.2-i2v")
-            .WithEndpointOverride("fal-ai/pika/v2.2/image-to-video")
-            .WithTitle("Pika 2.2 (I2V)")
-            .WithDescription("Pika v2.2 image-to-video generation with HD support")
-            .WithAuthor("Pika")
+            .WithId("Grok/grok-imagine-video-v1-5-i2v")
+            .WithEndpointOverride("xai/grok-imagine-video/v1.5/image-to-video")
+            .WithTitle("Grok Imagine Video 1.5 (I2V)")
+            .WithDescription("xAI's Grok Imagine Video 1.5 image-to-video with audio, up to 1080p")
+            .WithAuthor("xAI")
             .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Pika/pika-v2.2-i2v.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Creative image-to-video generation")
-            .WithTags("pika", "image-to-video", "video")
+            .WithDate("2026")
+            .WithTags("grok", "xai", "image-to-video", "video", "audio")
             .WithFeatureFlag("fal_video_params")
-            .WithFamily("video.pika")
+            .WithFamily("video.grok")
             .WithInitImage()
-            .Build()
-    ];
+            .Build(),
 
-    #endregion
-
-    #region Kandinsky
-
-    private static IEnumerable<ModelDefinition> KandinskyModels =>
-    [
         ModelDefinitionBuilder.Create()
-            .WithId("Kandinsky/kandinsky-5-pro-i2v")
-            .WithEndpointOverride("fal-ai/kandinsky5-pro/image-to-video")
-            .WithTitle("Kandinsky 5.0 Pro (I2V)")
-            .WithDescription("Fast, high-quality image-to-video generation from Kandinsky")
-            .WithAuthor("Kandinsky")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/Kandinsky/kandinsky-5-pro-i2v.jpg")
-            .WithDate("2025")
-            .WithUsageHint("Fast image-to-video generation")
-            .WithTags("kandinsky", "image-to-video", "video", "fast")
-            .WithFeatureFlag("fal_video_params")
-            .WithFamily("video.kandinsky")
+            .WithId("Kling/kling-v4-t2v")
+            .WithEndpointOverride("kling/v4/text-to-video")
+            .WithTitle("Kling 4.0 (T2V)")
+            .WithDescription("Kling 4.0 text-to-video, 3 to 30 seconds at up to 4K")
+            .WithAuthor("Kling")
+            .WithDimensions(1920, 1080)
+            .WithDate("2026")
+            .WithTags("kling", "text-to-video", "video", "v4")
+            .WithFeatureFlag("fal_kling_video_params")
+            .WithFamily("video.kling4")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Kling/kling-v4-i2v")
+            .WithEndpointOverride("kling/v4/image-to-video")
+            .WithTitle("Kling 4.0 (I2V)")
+            .WithDescription("Kling 4.0 image-to-video, 3 to 30 seconds at up to 4K")
+            .WithAuthor("Kling")
+            .WithDimensions(1920, 1080)
+            .WithDate("2026")
+            .WithTags("kling", "image-to-video", "video", "v4")
+            .WithFeatureFlag("fal_kling_video_params")
+            .WithFamily("video.kling4_i2v")
             .WithInitImage()
-            .Build()
-    ];
+            .Build(),
 
-    #endregion
-
-    #region CogVideoX
-
-    private static IEnumerable<ModelDefinition> CogVideoXModels =>
-    [
         ModelDefinitionBuilder.Create()
-            .WithId("CogVideoX/cogvideox-5b")
-            .WithEndpointOverride("fal-ai/cogvideox-5b")
-            .WithTitle("CogVideoX 5B")
-            .WithDescription("CogVideoX 5B text-to-video generation model")
-            .WithAuthor("THUDM")
-            .WithDimensions(1280, 720)
-            .WithPreviewImage("Images/ModelPreviews/Fal/CogVideoX/cogvideox-5b.jpg")
-            .WithDate("2024")
-            .WithUsageHint("Open-source text-to-video generation")
-            .WithTags("cogvideox", "text-to-video", "video", "open-source")
-            .WithFeatureFlag("fal_video_params")
-            .WithFamily("video.cogvideox")
+            .WithId("Utility/rmbg-3")
+            .WithEndpointOverride("bria/rmbg-3")
+            .WithTitle("Bria RMBG 3.0")
+            .WithDescription("Bria's latest background removal model")
+            .WithAuthor("Bria")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithUsageHint("Clean cutouts for any image")
+            .WithTags("utility", "background-removal")
+            .WithFeatureFlag("fal_utility_params")
+            .WithFamily("utility.image")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("Utility/birefnet-v2")
+            .WithEndpointOverride("fal-ai/birefnet/v2")
+            .WithTitle("BiRefNet V2 Background Removal")
+            .WithDescription("High-resolution background removal with BiRefNet V2")
+            .WithAuthor("Fal.ai")
+            .WithDimensions(1024, 1024)
+            .WithDate("2026")
+            .WithTags("utility", "background-removal")
+            .WithFeatureFlag("fal_utility_params")
+            .WithFamily("utility.image")
+            .WithInitImage()
             .Build()
     ];
 

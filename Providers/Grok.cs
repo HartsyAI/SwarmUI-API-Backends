@@ -31,6 +31,7 @@ public sealed class GrokProvider : IProviderSource
             .WithUsageHint("High-quality image generation from xAI")
             .WithTags("grok", "xai", "generative")
             .WithFeatureFlag("grok_2_image_params")
+            .WithFamily("image.grok")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -43,6 +44,7 @@ public sealed class GrokProvider : IProviderSource
             .WithUsageHint("Lower-cost Grok Imagine image generation")
             .WithTags("grok", "xai", "imagine", "generative")
             .WithFeatureFlag("grok_2_image_params")
+            .WithFamily("image.grok")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -56,6 +58,7 @@ public sealed class GrokProvider : IProviderSource
             .WithTags("grok", "xai", "imagine", "generative")
             .WithFeatureFlag("grok_2_image_params")
             .WithInitImage()
+            .WithFamily("image.grok")
             .Build()
     ];
 }
