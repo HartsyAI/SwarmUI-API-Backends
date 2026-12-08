@@ -891,6 +891,23 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         ["video.h3max_i2v"] = (i, r, m) => BuildH3MaxVideoParams(i, r, aspect: false, endImage: true),
         ["video.omni"] = (i, r, m) => BuildOmniVideoParams(i, r, endImage: false),
         ["video.omni_i2v"] = (i, r, m) => BuildOmniVideoParams(i, r, endImage: true),
+        ["video.wan3_ref"] = (i, r, m) => BuildWan3RefVideoParams(i, r),
+        ["video.h3max_ref"] = (i, r, m) => BuildH3MaxRefVideoParams(i, r),
+        ["video.kling4_ref"] = (i, r, m) => BuildKling4RefVideoParams(i, r),
+        ["video.vidu4_ref"] = (i, r, m) => BuildVidu4RefVideoParams(i, r),
+        ["video.omni_ref"] = (i, r, m) => BuildOmniRefVideoParams(i, r),
+        ["image.flux2_fast"] = (i, r, m) => BuildFlux2FastImageParams(i, r),
+        ["image.flux2_fast_edit"] = (i, r, m) => BuildFlux2EditParams(i, r, sampling: false, batch: true, expansion: true),
+        ["image.krea3"] = (i, r, m) => BuildKrea3ImageParams(i, r),
+        ["image.mai"] = (i, r, m) => BuildMaiImageParams(i, r, edit: false),
+        ["image.mai_edit"] = (i, r, m) => BuildMaiImageParams(i, r, edit: true),
+        ["image.muse"] = (i, r, m) => BuildMuseImageParams(i, r),
+        ["image.uni1"] = (i, r, m) => BuildUni1ImageParams(i, r, edit: false),
+        ["image.uni1_edit"] = (i, r, m) => BuildUni1ImageParams(i, r, edit: true),
+        ["image.h3img"] = (i, r, m) => BuildH3ImageParams(i, r, edit: false),
+        ["image.h3img_edit"] = (i, r, m) => BuildH3ImageParams(i, r, edit: true),
+        ["image.fibo2"] = (i, r, m) => BuildFibo2ImageParams(i, r, edit: false),
+        ["image.fibo2_edit"] = (i, r, m) => BuildFibo2ImageParams(i, r, edit: true),
         ["video.grok_edit"] = (i, r, m) => BuildGrokVideoEditParams(i, r, m),
         ["video.seedance1"] = (i, r, m) => BuildSeedance1VideoParams(i, r),
         ["video.seedance2"] = (i, r, m) =>
@@ -1446,6 +1463,167 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Omni);
         Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Omni);
         if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
+    }
+
+    /// <summary>Wan 3.0 reference-to-video: reference image/video/audio URL arrays plus the Wan 3.0 controls. No start frame.</summary>
+    private static void BuildWan3RefVideoParams(T2IParamInput input, JObject request)
+    {
+        AddReferenceUrls(input, request, "reference_image_urls", "reference_video_urls", "reference_audio_urls");
+        BuildWan3VideoParams(input, request, endImage: false);
+    }
+
+    /// <summary>MiniMax H3 Max reference-to-video: reference arrays, adaptive-capable aspect, and the required prompt_expansion_mode.</summary>
+    private static void BuildH3MaxRefVideoParams(T2IParamInput input, JObject request)
+    {
+        AddReferenceUrls(input, request, "reference_image_urls", "reference_video_urls", "reference_audio_urls");
+        BuildH3MaxVideoParams(input, request, aspect: false, endImage: false);
+        Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_H3Ref);
+    }
+
+    /// <summary>Kling 4.0 reference-to-video: image_urls and video_urls arrays, duration, aspect_ratio.</summary>
+    private static void BuildKling4RefVideoParams(T2IParamInput input, JObject request)
+    {
+        PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_Kling);
+        Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Kling);
+        AddReferenceUrls(input, request, "image_urls", "video_urls", null);
+    }
+
+    /// <summary>Vidu Q4 reference-to-video: reference image and audio arrays, aspect_ratio, duration, resolution, audio switch, seed.</summary>
+    private static void BuildVidu4RefVideoParams(T2IParamInput input, JObject request)
+    {
+        AddReferenceUrls(input, request, "reference_image_urls", null, "reference_audio_urls");
+        BuildVidu4VideoParams(input, request);
+        Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Vidu4);
+        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["audio"] = audio;
+    }
+
+    /// <summary>Gemini Omni reference-to-video: image_urls and reference_video_urls arrays.</summary>
+    private static void BuildOmniRefVideoParams(T2IParamInput input, JObject request)
+    {
+        AddReferenceUrls(input, request, "image_urls", "reference_video_urls", null);
+        BuildOmniVideoParams(input, request, endImage: false);
+    }
+
+    /// <summary>FLUX.2 [flash] and [turbo] text-to-image: image_size, batch (up to 4), seed, format, safety, prompt expansion.
+    /// No safety_tolerance, steps or negative prompt.</summary>
+    private static void BuildFlux2FastImageParams(T2IParamInput input, JObject request)
+    {
+        request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "landscape_4_3";
+        request["num_images"] = Math.Min(GetNumImages(input), 4);
+        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
+        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
+        if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
+    }
+
+    /// <summary>Image size for the auto-capable edit size param: 'auto' means leave it out so the endpoint keeps its own default.</summary>
+    private static void PutSizeUnlessAuto(T2IParamInput input, JObject request)
+    {
+        if (input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Flux2Edit, out string size) && !string.IsNullOrEmpty(size) && size != "auto")
+        {
+            request["image_size"] = size;
+        }
+    }
+
+    /// <summary>Krea v3 and its edit endpoint: image_size (auto allowed), seed, reasoning_level, negative prompt, format, safety.
+    /// The edit endpoint takes image_urls only.</summary>
+    private static void BuildKrea3ImageParams(T2IParamInput input, JObject request)
+    {
+        request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Flux2Edit, out string size) && !string.IsNullOrEmpty(size) ? size : "auto";
+        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
+        Put(input, request, "reasoning_level", SwarmUIAPIBackends.ReasoningLevelParam_Krea3);
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
+        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
+        if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalImage, out string neg) && !string.IsNullOrEmpty(neg)) request["negative_prompt"] = neg;
+        request.Remove("image_url");
+    }
+
+    /// <summary>Microsoft MAI Image 2.7: image_size (min side 768), 1K/2K preset resolution, output format, background.
+    /// 'square' is 512px, which is below the minimum, so it becomes square_hd. Transparent needs PNG.</summary>
+    private static void BuildMaiImageParams(T2IParamInput input, JObject request, bool edit)
+    {
+        if (edit)
+        {
+            PutSizeUnlessAuto(input, request);
+        }
+        else
+        {
+            request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "square_hd";
+        }
+        if (request["image_size"]?.ToString() == "square") request["image_size"] = "square_hd";
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Mai);
+        Put(input, request, "background", SwarmUIAPIBackends.BackgroundParam_Mai);
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
+        if (request.Value<string>("background") == "transparent") request["output_format"] = "png";
+        request.Remove("image_url");
+    }
+
+    /// <summary>Meta Muse Image: aspect_ratio as "w:h" (omitted for auto), batch up to 10, output format. No seed or size.</summary>
+    private static void BuildMuseImageParams(T2IParamInput input, JObject request)
+    {
+        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspect) && aspect != "auto") request["aspect_ratio"] = aspect;
+        request["num_images"] = Math.Min(GetNumImages(input), 10);
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_FalAspect, out string format)) request["output_format"] = format;
+        request.Remove("image_url");
+    }
+
+    /// <summary>Luma Uni-1: aspect_ratio and web search on text-to-image, style, png/jpeg output, safety. Extra images go in
+    /// reference_image_urls; the edit endpoint additionally requires the source image as image_url.</summary>
+    private static void BuildUni1ImageParams(T2IParamInput input, JObject request, bool edit)
+    {
+        if (!edit)
+        {
+            Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Uni1);
+            if (input.TryGet(SwarmUIAPIBackends.WebSearchParam_Uni1, out bool search) && search) request["enable_web_search"] = true;
+        }
+        Put(input, request, "style", SwarmUIAPIBackends.StyleParam_Uni1);
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
+        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
+        request.Remove("image_urls");
+        if (!edit)
+        {
+            AddReferenceUrls(input, request, "reference_image_urls", null, null);
+        }
+        else
+        {
+            JArray extra = UrlList(input, SwarmUIAPIBackends.RefImageUrlsParam);
+            if (extra is not null) request["reference_image_urls"] = extra;
+        }
+    }
+
+    /// <summary>MiniMax H3 Image: image_size (auto allowed on edit), batch up to 10, output format, prompt expansion on text-to-image.</summary>
+    private static void BuildH3ImageParams(T2IParamInput input, JObject request, bool edit)
+    {
+        if (edit)
+        {
+            request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Flux2Edit, out string size) && !string.IsNullOrEmpty(size) ? size : "auto";
+            request.Remove("image_url");
+        }
+        else
+        {
+            request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "square_hd";
+            if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
+        }
+        request["num_images"] = Math.Min(GetNumImages(input), 10);
+        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
+    }
+
+    /// <summary>Bria FIBO 2: aspect_ratio (auto omitted) and seed. Generation adds a 1K/2K resolution; editing takes an
+    /// instruction in place of the prompt, image_urls, and an optional mask_url. No format, steps or guidance.</summary>
+    private static void BuildFibo2ImageParams(T2IParamInput input, JObject request, bool edit)
+    {
+        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspect) && aspect != "auto") request["aspect_ratio"] = aspect;
+        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
+        if (edit)
+        {
+            if (request.Remove("prompt", out JToken prompt)) request["instruction"] = prompt;
+            if (MaskDataUrl(input) is string mask) request["mask_url"] = mask;
+            request.Remove("image_url");
+        }
+        else
+        {
+            Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Fibo2);
+        }
     }
 
     /// <summary>Kling V3 Turbo Pro: prompt, image_url and duration only. No aspect, resolution, audio, negative or seed.</summary>

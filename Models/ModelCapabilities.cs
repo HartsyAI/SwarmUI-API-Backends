@@ -40,8 +40,8 @@ public static class ModelCapabilities
         ["image.bfl_steps"] = ["fal_img_steps"],
         ["utility.image"] = ["fal_utility_params"],
         ["utility.video"] = ["fal_utility_params", "fal_utility_video_params"],
-        ["video.kling"] = ["fal_kling_video_params"],
-        ["video.kling_start_image"] = ["fal_kling_video_params"],
+        ["video.kling"] = ["fal_kling_video_params", "fal_kling_audio", "fal_kling_negative"],
+        ["video.kling_start_image"] = ["fal_kling_video_params", "fal_kling_audio", "fal_kling_negative"],
         ["video.kling4"] = ["fal_kling_video_params"],
         ["video.kling4_i2v"] = ["fal_kling_video_params"],
         ["video.veo"] = ["fal_veo_video_params"],
@@ -98,6 +98,25 @@ public static class ModelCapabilities
         ["video.h3max_i2v"] = ["fal_h3max_params", "fal_end_image_url"],
         ["video.omni"] = ["fal_omni_params"],
         ["video.omni_i2v"] = ["fal_omni_params", "fal_end_image_url"],
+        // Reference-to-video: references come from the shared reference URL params, plus the init image as the first reference.
+        ["video.wan3_ref"] = ["fal_wan3_params", "fal_video_audio", "fal_prompt_expansion", "fal_ref_images", "fal_ref_videos", "fal_ref_audio"],
+        ["video.h3max_ref"] = ["fal_h3max_params", "fal_h3_ref_aspect", "fal_ref_images", "fal_ref_videos", "fal_ref_audio"],
+        ["video.kling4_ref"] = ["fal_kling_video_params", "fal_ref_images", "fal_ref_videos"],
+        ["video.vidu4_ref"] = ["fal_vidu4_params", "fal_vidu4_aspect", "fal_video_audio", "fal_ref_images", "fal_ref_audio"],
+        ["video.omni_ref"] = ["fal_omni_params", "fal_ref_images", "fal_ref_videos"],
+        // Dec 2026 image lines.
+        ["image.flux2_fast"] = ["fal_img_size", "fal_img_format", "fal_img_safety", "fal_prompt_expansion"],
+        ["image.flux2_fast_edit"] = ["fal_flux2_edit_params", "fal_img_format", "fal_img_safety", "fal_prompt_expansion"],
+        ["image.krea3"] = ["fal_flux2_edit_params", "fal_img_format", "fal_img_safety", "fal_krea3_params"],
+        ["image.mai"] = ["fal_img_size", "fal_img_format", "fal_mai_params"],
+        ["image.mai_edit"] = ["fal_flux2_edit_params", "fal_img_format", "fal_mai_params"],
+        ["image.muse"] = ["fal_aspect_image"],
+        ["image.uni1"] = ["fal_uni1_params", "fal_uni1_t2i", "fal_img_format", "fal_img_safety", "fal_ref_images"],
+        ["image.uni1_edit"] = ["fal_uni1_params", "fal_img_format", "fal_img_safety", "fal_ref_images"],
+        ["image.h3img"] = ["fal_img_size", "fal_img_format", "fal_prompt_expansion"],
+        ["image.h3img_edit"] = ["fal_flux2_edit_params", "fal_img_format"],
+        ["image.fibo2"] = ["fal_aspect_image", "fal_no_format", "fal_fibo2_resolution"],
+        ["image.fibo2_edit"] = ["fal_aspect_image", "fal_no_format"],
         ["video.grok_edit"] = ["fal_utility_video_params"],
 
         // Non-Fal providers keep their own per-model flags on the ModelDefinition.
@@ -124,7 +143,8 @@ public static class ModelCapabilities
     private static readonly HashSet<string> BatchCapableFamilies =
     [
         "image.standard", "image.aspect", "image.aspect_res",
-        "image.qwen2", "image.zimage", "image.nanobanana2", "image.nanobanana21", "image.openai", "image.grok", "image.flux2_edit_dev"
+        "image.qwen2", "image.zimage", "image.nanobanana2", "image.nanobanana21", "image.openai", "image.grok", "image.flux2_edit_dev",
+        "image.flux2_fast", "image.flux2_fast_edit", "image.muse", "image.h3img", "image.h3img_edit"
     ];
 
     /// <summary>Whether one call to this model can return more than one image.</summary>
@@ -148,7 +168,16 @@ public static class ModelCapabilities
             flags.Add(model.FeatureFlag);
         }
         flags.AddRange(model.ExtraFlags);
-        return flags;
+        // Shared image-control flags split into per-control flags so a family can opt out of one (no safety checker, no format).
+        if (flags.Contains("fal_img_common"))
+        {
+            flags.AddRange(["fal_img_safety", "fal_img_format"]);
+        }
+        if (flags.Contains("fal_aspect_image") && !flags.Contains("fal_no_format"))
+        {
+            flags.Add("fal_aspect_format");
+        }
+        return [.. flags.Distinct()];
     }
 
     /// <summary>Whether every declared family is known. Returns the offending families, empty if all valid.</summary>

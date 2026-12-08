@@ -44,7 +44,7 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
   - Black Forest Labs (FLUX Pro, Ultra, Dev, Kontext Pro/Max, FLUX 2 Pro/Max/Flex/Klein, FLUX 3.1, FLUX 3, FLUX 3 Klein, FLUX 3 Video)
   - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok 2 Image; Grok Imagine Video 1.5, 1.5 Lite, 1.0 direct from xAI)
   - Google (Gemini 2.5 Flash Image, Gemini 3.1 Flash Image, Gemini 3.1 Flash Lite Image, Gemini Nano Banana 2.1, Gemini 3 Pro Image)
-  - Fal.ai (176 models -- image, video, and utility -- via a single API key)
+  - Fal.ai (203 models -- image, video, and utility -- via a single API key)
 * Provider-specific parameter controls that show/hide automatically per model
 * Video generation support (Seedance 2.0, Veo 3.1, Kling, Grok Video, Hailuo, PixVerse, Wan, and more)
 * Utility models for background removal, image/video upscaling, and face restoration
@@ -199,7 +199,7 @@ SwarmUI-API-Backends/
     Ideogram.cs                -- Ideogram provider
     Grok.cs                    -- Grok/xAI provider
     Google.cs                  -- Google provider (Gemini)
-    Fal.cs                     -- Fal.ai provider (176 models)
+    Fal.cs                     -- Fal.ai provider (203 models)
   Assets/
     api-backends.js            -- UI parameter visibility (feature flags)
   SwarmUIAPIBackends.cs        -- Extension entry point, param registration
