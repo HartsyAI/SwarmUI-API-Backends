@@ -450,7 +450,7 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         }
         if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
         {
-            JArray images = [Convert.ToBase64String(initImg.RawData)];
+            JArray images = new(Convert.ToBase64String(initImg.RawData));
             if (UrlList(input, SwarmUIAPIBackends.RefImageUrlsParam) is JArray extras)
             {
                 foreach (JToken extra in extras)
@@ -921,8 +921,7 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
     /// <summary>Bria FIBO Edit: takes 'instruction' instead of 'prompt', plus an optional mask_url and steps_num.</summary>
     private static void BuildBriaEditParams(T2IParamInput input, JObject request, ModelDefinition model)
     {
-        request["instruction"] = request["prompt"];
-        request.Remove("prompt");
+        if (request.Remove("prompt", out JToken prompt)) request["instruction"] = prompt;
         if (MaskDataUrl(input) is string mask) request["mask_url"] = mask;
         if (input.TryGet(SwarmUIAPIBackends.NumInferenceStepsParam_Fal, out int steps)) request["steps_num"] = steps;
     }
