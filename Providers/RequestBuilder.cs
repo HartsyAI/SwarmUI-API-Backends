@@ -314,10 +314,15 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
             // /v2/image/generate/ideogram-4 (JSON) and /v2/image/remix/ideogram-4 (multipart)
             JObject v4 = new()
             {
-                ["prompt"] = input.Get(T2IParamTypes.Prompt),
-                ["magic_prompt"] = MagicPromptV2(input)
+                ["prompt"] = input.Get(T2IParamTypes.Prompt)
             };
-            if (input.TryGet(T2IParamTypes.Seed, out long v4seed) && v4seed >= 0) v4["seed"] = (int)(v4seed % int.MaxValue);
+            // The remix route (input image present) has no magic_prompt or seed field
+            bool v4Remix = input.TryGet(T2IParamTypes.InitImage, out Image v4Init) && v4Init?.RawData is not null;
+            if (!v4Remix)
+            {
+                v4["magic_prompt"] = MagicPromptV2(input);
+                if (input.TryGet(T2IParamTypes.Seed, out long v4seed) && v4seed >= 0) v4["seed"] = (int)(v4seed % int.MaxValue);
+            }
             if (input.TryGet(SwarmUIAPIBackends.RenderingSpeedParam_IdeogramV4, out string v4speed) && !string.IsNullOrEmpty(v4speed))
             {
                 v4["rendering_speed"] = v4speed.ToLowerInvariant();
@@ -337,7 +342,6 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
         bool hasMask = input.TryGet(T2IParamTypes.MaskImage, out Image maskImg) && maskImg?.RawData is not null;
         // Mask + init image is an edit (/edit for legacy models, /v1/ideogram-v3/edit for V3)
         bool isEdit = hasInitImage && hasMask;
-        bool legacyEdit = isEdit && !isV3;
         JObject requestBody = new()
         {
             ["prompt"] = input.Get(T2IParamTypes.Prompt)
@@ -362,7 +366,8 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
                 requestBody["negative_prompt"] = negPrompt;
         }
         // Color palette (V2+ only, handled by feature flag); legacy /edit does not accept it
-        if (!legacyEdit && input.TryGet(SwarmUIAPIBackends.ColorPaletteParam_Ideogram, out string palette) && !string.IsNullOrEmpty(palette) && palette != "None")
+        // The /v2 inpaint route used for V3 edits has no color_palette either
+        if (!isEdit && input.TryGet(SwarmUIAPIBackends.ColorPaletteParam_Ideogram, out string palette) && !string.IsNullOrEmpty(palette) && palette != "None")
             requestBody["color_palette"] = new JObject { ["name"] = palette };
         // V3-specific params
         if (isV3)
