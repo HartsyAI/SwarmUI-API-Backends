@@ -28,6 +28,9 @@ public static class ModelCapabilities
         // Edit endpoints with a mask: Ideogram V3 Edit requires it; Bria FIBO Edit takes it optionally.
         ["image.mask_edit"] = ["fal_img_size", "fal_img_common", "fal_t2i_params"],
         ["image.bria_edit"] = ["fal_img_steps"],
+        ["image.recraft4"] = ["fal_img_size"],
+        ["image.nanobanana21"] = ["fal_nb2_params"],
+        ["image.flux3"] = ["fal_aspect_image", "fal_resolution_image"],
         ["image.recraft"] = ["fal_recraft_params"],
         ["image.bria"] = ["fal_aspect_image", "fal_t2i_params"],
         // FLUX (BFL) image models: size, seed and init image come from core params; BFL's own controls
@@ -39,6 +42,8 @@ public static class ModelCapabilities
         ["utility.video"] = ["fal_utility_params", "fal_utility_video_params"],
         ["video.kling"] = ["fal_kling_video_params"],
         ["video.kling_start_image"] = ["fal_kling_video_params"],
+        ["video.kling4"] = ["fal_kling_video_params"],
+        ["video.kling4_i2v"] = ["fal_kling_video_params"],
         ["video.veo"] = ["fal_veo_video_params"],
         ["video.veo_ref"] = ["fal_veo_video_params", "fal_ref_images"],
         ["video.luma"] = ["fal_luma_video_params"],
@@ -86,7 +91,7 @@ public static class ModelCapabilities
     private static readonly HashSet<string> BatchCapableFamilies =
     [
         "image.standard", "image.aspect", "image.aspect_res",
-        "image.qwen2", "image.zimage", "image.nanobanana2", "image.openai", "image.flux2_edit_dev"
+        "image.qwen2", "image.zimage", "image.nanobanana2", "image.nanobanana21", "image.openai", "image.flux2_edit_dev"
     ];
 
     /// <summary>Whether one call to this model can return more than one image.</summary>
