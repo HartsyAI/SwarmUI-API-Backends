@@ -725,6 +725,23 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         ["video.minimax"] = (i, r, m) => BuildMiniMaxVideoParams(i, r),
         ["video.hunyuan"] = (i, r, m) => BuildHunyuanVideoParams(i, r),
         ["video.grok"] = (i, r, m) => BuildGrokVideoParams(i, r),
+        ["video.wan3"] = (i, r, m) => BuildWan3VideoParams(i, r, endImage: false),
+        ["video.wan3_i2v"] = (i, r, m) => BuildWan3VideoParams(i, r, endImage: true),
+        ["video.vidu4"] = (i, r, m) => BuildVidu4VideoParams(i, r),
+        ["video.pixverse6"] = (i, r, m) => BuildPixVerse6VideoParams(i, r, m, aspect: true),
+        ["video.pixverse6_i2v"] = (i, r, m) => BuildPixVerse6VideoParams(i, r, m, aspect: false),
+        ["video.ltx25_pro"] = (i, r, m) => BuildLtx25VideoParams(i, r, fast: false, aspect: true, endImage: false),
+        ["video.ltx25_pro_i2v"] = (i, r, m) => BuildLtx25VideoParams(i, r, fast: false, aspect: false, endImage: true),
+        ["video.ltx25_fast"] = (i, r, m) => BuildLtx25VideoParams(i, r, fast: true, aspect: true, endImage: false),
+        ["video.ltx25_fast_i2v"] = (i, r, m) => BuildLtx25VideoParams(i, r, fast: true, aspect: false, endImage: true),
+        ["video.luma32"] = (i, r, m) => BuildLuma32VideoParams(i, r, endImage: false),
+        ["video.luma32_i2v"] = (i, r, m) => BuildLuma32VideoParams(i, r, endImage: true),
+        ["video.kandinsky6"] = (i, r, m) => BuildKandinsky6VideoParams(i, r, aspect: true),
+        ["video.kandinsky6_i2v"] = (i, r, m) => BuildKandinsky6VideoParams(i, r, aspect: false),
+        ["video.h3max"] = (i, r, m) => BuildH3MaxVideoParams(i, r, aspect: true, endImage: false),
+        ["video.h3max_i2v"] = (i, r, m) => BuildH3MaxVideoParams(i, r, aspect: false, endImage: true),
+        ["video.omni"] = (i, r, m) => BuildOmniVideoParams(i, r, endImage: false),
+        ["video.omni_i2v"] = (i, r, m) => BuildOmniVideoParams(i, r, endImage: true),
         ["video.grok_edit"] = (i, r, m) => BuildGrokVideoEditParams(i, r, m),
         ["video.seedance1"] = (i, r, m) => BuildSeedance1VideoParams(i, r),
         ["video.seedance2"] = (i, r, m) =>
@@ -1192,6 +1209,94 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
         if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
         if (refs) AddReferenceUrls(input, request, "reference_image_urls", "reference_video_urls", "reference_audio_urls");
+    }
+
+    /// <summary>Wan 3.0 and Wan 3.0 Prime: duration (integer, omitted for smart duration), aspect_ratio (incl. adaptive),
+    /// resolution, audio (the field is named audio, not generate_audio), enable_prompt_expansion, seed.
+    /// Image-to-video takes start_image_url rather than image_url.</summary>
+    private static void BuildWan3VideoParams(T2IParamInput input, JObject request, bool endImage)
+    {
+        if (input.TryGet(SwarmUIAPIBackends.DurationParam_Wan3, out string duration) && int.TryParse(duration, out int seconds)) request["duration"] = seconds;
+        Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Wan3);
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Wan3);
+        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["audio"] = audio;
+        if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
+        if (request.Remove("image_url", out JToken start)) request["start_image_url"] = start;
+        if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
+        AddSeedAndNegative(input, request, negative: false);
+    }
+
+    /// <summary>Vidu Q4 image-to-video: integer duration 3-16, resolution up to 4K, seed. No aspect ratio or audio switch.</summary>
+    private static void BuildVidu4VideoParams(T2IParamInput input, JObject request)
+    {
+        PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_Vidu4);
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Vidu4);
+        AddSeedAndNegative(input, request, negative: false);
+    }
+
+    /// <summary>PixVerse C1 and V6 Max: integer duration 1-15, resolution, generate_audio_switch, seed.
+    /// Aspect ratio is text-to-video only. Only V6 Max takes a negative prompt.</summary>
+    private static void BuildPixVerse6VideoParams(T2IParamInput input, JObject request, ModelDefinition model, bool aspect)
+    {
+        PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_PixVerse6);
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_PixVerse6);
+        if (aspect) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_PixVerse6);
+        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["generate_audio_switch"] = audio;
+        AddSeedAndNegative(input, request, negative: model.ExtraFlags.Contains("fal_video_negative"));
+    }
+
+    /// <summary>LTX 2.5 Pro and Fast: duration is an integer enum or auto (omitted), resolution, fps, generate_audio.
+    /// Aspect ratio is text-to-video only. No seed or negative prompt.</summary>
+    private static void BuildLtx25VideoParams(T2IParamInput input, JObject request, bool fast, bool aspect, bool endImage)
+    {
+        PutInt(input, request, "duration", fast ? SwarmUIAPIBackends.DurationParam_Ltx25Fast : SwarmUIAPIBackends.DurationParam_Ltx25Pro);
+        Put(input, request, "resolution", fast ? SwarmUIAPIBackends.ResolutionParam_Ltx25Fast : SwarmUIAPIBackends.ResolutionParam_Ltx25Pro);
+        if (aspect) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Ltx25);
+        PutInt(input, request, "fps", SwarmUIAPIBackends.FpsParam_Ltx25);
+        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["generate_audio"] = audio;
+        if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
+    }
+
+    /// <summary>Luma Ray 3.2: duration "5s"/"10s", resolution, aspect_ratio (both modes), loop, hdr. No seed or audio.</summary>
+    private static void BuildLuma32VideoParams(T2IParamInput input, JObject request, bool endImage)
+    {
+        Put(input, request, "duration", SwarmUIAPIBackends.DurationParam_Luma32);
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Luma32);
+        Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Luma32);
+        if (input.TryGet(SwarmUIAPIBackends.LoopParam_Luma32, out bool loop) && loop) request["loop"] = true;
+        if (input.TryGet(SwarmUIAPIBackends.HdrParam_Luma32, out bool hdr) && hdr) request["hdr"] = true;
+        if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
+    }
+
+    /// <summary>Kandinsky 6 Pro: aspect_ratio (text-to-video only), generate_audio, enable_prompt_expansion, negative, seed.
+    /// Steps and guidance keep their server defaults.</summary>
+    private static void BuildKandinsky6VideoParams(T2IParamInput input, JObject request, bool aspect)
+    {
+        if (aspect) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Kandinsky6);
+        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["generate_audio"] = audio;
+        if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
+        AddSeedAndNegative(input, request, negative: true);
+    }
+
+    /// <summary>MiniMax H3 Max and Max Turbo: duration, resolution (480P/768P/1080P), aspect_ratio on text-to-video, seed, and a
+    /// required prompt_expansion_mode (the Max schema has no enable_prompt_expansion).</summary>
+    private static void BuildH3MaxVideoParams(T2IParamInput input, JObject request, bool aspect, bool endImage)
+    {
+        PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_H3Max);
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_H3Max);
+        if (aspect) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_H3);
+        request["prompt_expansion_mode"] = input.TryGet(SwarmUIAPIBackends.PromptExpansionModeParam_H3Max, out string mode) && !string.IsNullOrEmpty(mode) ? mode : "balanced";
+        if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
+        AddSeedAndNegative(input, request, negative: false);
+    }
+
+    /// <summary>Gemini Omni Flash v1.2: integer duration 3-15, resolution up to 4k, aspect_ratio (16:9 or 9:16). No seed, audio or negative.</summary>
+    private static void BuildOmniVideoParams(T2IParamInput input, JObject request, bool endImage)
+    {
+        PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_Omni);
+        Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Omni);
+        Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Omni);
+        if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
     }
 
     /// <summary>Kling V3 Turbo Pro: prompt, image_url and duration only. No aspect, resolution, audio, negative or seed.</summary>

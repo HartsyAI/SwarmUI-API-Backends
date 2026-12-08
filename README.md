@@ -44,7 +44,7 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
   - Black Forest Labs (FLUX Pro, Ultra, Dev, Kontext Pro/Max, FLUX 2 Pro/Max/Flex/Klein, FLUX 3.1, FLUX 3, FLUX 3 Klein, FLUX 3 Video)
   - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok 2 Image)
   - Google (Gemini 2.5 Flash Image, Gemini 3.1 Flash Image, Gemini 3.1 Flash Lite Image, Gemini Nano Banana 2.1, Gemini 3 Pro Image)
-  - Fal.ai (149 models -- image, video, and utility -- via a single API key)
+  - Fal.ai (176 models -- image, video, and utility -- via a single API key)
 * Provider-specific parameter controls that show/hide automatically per model
 * Video generation support (Seedance 2.0, Veo 3.1, Kling, Grok Video, Hailuo, PixVerse, Wan, and more)
 * Utility models for background removal, image/video upscaling, and face restoration
@@ -58,7 +58,7 @@ Fal.ai acts as a unified gateway to models from many providers. With a single Fa
 
 **Image Models** include FLUX (dev, schnell, pro, ultra, kontext, flex, LoRA, general), FLUX.2 (pro, max, dev, flex, klein 9B/4B), FLUX.3 (3.1, 3), Recraft (V3, V4.1), Ideogram (V2, V2a, V3, 4.5, 4.6), Stability AI (SD 3.5 Large, SDXL Lightning), Grok Imagine Image (1.0, 2.0), Google (Nano Banana Pro, Nano Banana 2, Nano Banana 2.1), Kling Image (V3, O3), Qwen Image (base, 2.0, 2.0 Pro, 3), Bria FIBO, ByteDance Seedream (4.0, 5.0 Pro, 5.5), HiDream (I1 Full/Fast, O1), Sana, MiniMax Image-01, Hunyuan Image 3.0, and Z-Image Turbo.
 
-**Video Models** include ByteDance Seedance (2.5, 2.0, 2.0 Fast, 2.0 Mini, 1.0 Pro, 1.0 Lite), Veo (3.1, 3.1 Lite, 3), Kling (4.0, O3, V3, V3 Turbo Pro, V2.5 Turbo Pro), Grok Imagine Video (1.5, 1.0), MiniMax (H3, Hailuo 2.3, Hailuo 02), PixVerse (V5, V6), Wan (2.7, 2.6, 2.5, 2.2), LTX (2 19B and 13B distilled), Vidu Q3, and FLUX 3 video.
+**Video Models** include ByteDance Seedance (2.5, 2.5 Flash, 2.0, 2.0 Fast, 2.0 Mini, 1.0 Pro, 1.0 Lite), Veo (3.1, 3.1 Lite, 3), Kling (4.0, 4.0 Flash, O3, V3, V3 Turbo Pro, V2.5 Turbo Pro), Grok Imagine Video (1.5, 1.0), MiniMax (H3, H3 Max, Hailuo 2.3, Hailuo 02), PixVerse (V5, V6, V6 Max, C1), Wan (3.0, 3.0 Prime, 2.7, 2.6, 2.5, 2.2), LTX (2.5 Pro/Fast, 2 19B and 13B distilled), Vidu (Q4, Q3), Luma Ray 3.2, Kandinsky 6 Pro, Gemini Omni Flash 1.2, and FLUX 3 video.
 
 **Utility Models** include background removal (rembg, Bria RMBG 2.0/3.0, BEN V2, BiRefNet V2), upscaling (Clarity, Topaz, Creative Upscaler, ESRGAN, Topaz Video), face restoration (CodeFormer), and video background removal (Bria Video BG Removal).
 
@@ -199,7 +199,7 @@ SwarmUI-API-Backends/
     Ideogram.cs                -- Ideogram provider
     Grok.cs                    -- Grok/xAI provider
     Google.cs                  -- Google provider (Gemini)
-    Fal.cs                     -- Fal.ai provider (149 models)
+    Fal.cs                     -- Fal.ai provider (176 models)
   Assets/
     api-backends.js            -- UI parameter visibility (feature flags)
   SwarmUIAPIBackends.cs        -- Extension entry point, param registration

@@ -185,6 +185,16 @@ public class SwarmUIAPIBackends : Extension
 
     // FLUX 3 video. No seed input; safety tolerance replaces the usual negative prompt.
     public static T2IRegisteredParam<string> DurationParam_Flux3, ResolutionParam_Flux3, AspectRatioParam_Flux3;
+    // Dec 2026 fal video lines: Wan 3.0, Vidu Q4, PixVerse C1/V6 Max, LTX 2.5, Luma Ray 3.2, Kandinsky 6, H3 Max, Gemini Omni
+    public static T2IRegisteredParam<string> DurationParam_Wan3, AspectRatioParam_Wan3, ResolutionParam_Wan3;
+    public static T2IRegisteredParam<string> DurationParam_Vidu4, ResolutionParam_Vidu4;
+    public static T2IRegisteredParam<string> DurationParam_PixVerse6, AspectRatioParam_PixVerse6, ResolutionParam_PixVerse6;
+    public static T2IRegisteredParam<string> DurationParam_Ltx25Pro, DurationParam_Ltx25Fast, ResolutionParam_Ltx25Pro, ResolutionParam_Ltx25Fast, AspectRatioParam_Ltx25, FpsParam_Ltx25;
+    public static T2IRegisteredParam<string> DurationParam_Luma32, ResolutionParam_Luma32, AspectRatioParam_Luma32;
+    public static T2IRegisteredParam<bool> LoopParam_Luma32, HdrParam_Luma32;
+    public static T2IRegisteredParam<string> AspectRatioParam_Kandinsky6;
+    public static T2IRegisteredParam<string> DurationParam_H3Max, ResolutionParam_H3Max, PromptExpansionModeParam_H3Max;
+    public static T2IRegisteredParam<string> DurationParam_Omni, ResolutionParam_Omni, AspectRatioParam_Omni;
     public static T2IRegisteredParam<int> SafetyToleranceParam_Flux3;
     /// <summary>BFL's direct API sizes video as hd/fhd rather than fal's 720p/1080p.</summary>
     public static T2IRegisteredParam<string> ResolutionParam_Flux3Bfl;
@@ -1004,6 +1014,71 @@ public class SwarmUIAPIBackends : Extension
             Min: 0, Max: 4, ViewType: ParamViewType.SLIDER,
             OrderPriority: -6, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_flux3_params"));
 
+        // ===== Dec 2026 fal video lines =====
+        static string[] Secs(int from, int to, int def) => [.. Enumerable.Range(from, to - from + 1).Select(i => $"{i}///{i} second{(i == 1 ? "" : "s")}{(i == def ? " (Default)" : "")}")];
+        static T2IRegisteredParam<string> VideoChoice(string name, string desc, string def, string[] values, string flag, double order, bool advanced = false)
+            => T2IParamTypes.Register<string>(new(name, desc, def, GetValues: _ => [.. values], OrderPriority: order,
+                Group: advanced ? T2IParamTypes.GroupAdvancedVideo : T2IParamTypes.GroupText2Video, FeatureFlag: flag));
+
+        DurationParam_Wan3 = VideoChoice("Wan Three Video Duration",
+            "Length of the generated video in seconds. 'Auto' lets the model pick a length from the prompt.", "auto",
+            ["auto///Auto (Default)", "3///3 seconds", "5///5 seconds", "8///8 seconds", "10///10 seconds", "15///15 seconds"], "fal_wan3_params", -10);
+        AspectRatioParam_Wan3 = VideoChoice("Wan Three Video Aspect Ratio",
+            "Aspect ratio for Wan 3.0. 'Adaptive' picks one from the prompt or the input image.", "adaptive",
+            ["adaptive///Adaptive (Default)", "16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "4:3///Standard (4:3)", "3:4///Portrait (3:4)", "1:1///Square (1:1)"], "fal_wan3_params", -9);
+        ResolutionParam_Wan3 = VideoChoice("Wan Three Video Resolution",
+            "Resolution for Wan 3.0.", "720p", ["480p///480p (Fast)", "720p///720p (Standard)", "1080p///1080p (HD)"], "fal_wan3_params", -8);
+
+        DurationParam_Vidu4 = VideoChoice("Vidu Four Video Duration", "Length of the generated video, 3 to 16 seconds.", "5", Secs(3, 16, 5), "fal_vidu4_params", -10);
+        ResolutionParam_Vidu4 = VideoChoice("Vidu Four Video Resolution", "Resolution for Vidu Q4. Higher resolutions cost more.", "720p",
+            ["540p///540p (Fast)", "720p///720p (Default)", "1080p///1080p (HD)", "2K///2K", "4K///4K (Highest)"], "fal_vidu4_params", -8);
+
+        DurationParam_PixVerse6 = VideoChoice("PixVerse Six Video Duration", "Length of the generated video, 1 to 15 seconds.", "5", Secs(1, 15, 5), "fal_pixverse6_params", -10);
+        AspectRatioParam_PixVerse6 = VideoChoice("PixVerse Six Video Aspect Ratio", "Aspect ratio for text-to-video. Image-to-video follows the input image.", "16:9",
+            ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "1:1///Square (1:1)", "4:3///Standard (4:3)", "3:4///Portrait (3:4)", "3:2///Photo (3:2)", "2:3///Portrait (2:3)", "21:9///Cinematic (21:9)"], "fal_pixverse6_aspect", -9);
+        ResolutionParam_PixVerse6 = VideoChoice("PixVerse Six Video Resolution", "Resolution for PixVerse C1 and V6 Max.", "720p",
+            ["360p///360p (Fastest)", "540p///540p", "720p///720p (Default)", "1080p///1080p (HD)"], "fal_pixverse6_params", -8);
+
+        DurationParam_Ltx25Pro = VideoChoice("LTX TwoFive Pro Video Duration", "Length of the generated video. 'Auto' lets the model choose.", "auto",
+            ["auto///Auto (Default)", "6///6 seconds", "8///8 seconds", "10///10 seconds"], "fal_ltx25pro_params", -10);
+        DurationParam_Ltx25Fast = VideoChoice("LTX TwoFive Fast Video Duration", "Length of the generated video, up to 20 seconds. 'Auto' lets the model choose.", "auto",
+            ["auto///Auto (Default)", .. new[] { 6, 8, 10, 12, 14, 16, 18, 20 }.Select(i => $"{i}///{i} seconds")], "fal_ltx25fast_params", -10);
+        ResolutionParam_Ltx25Pro = VideoChoice("LTX TwoFive Pro Video Resolution", "Resolution for LTX 2.5 Pro.", "1080p",
+            ["720p///720p", "1080p///1080p (Default)"], "fal_ltx25pro_params", -8);
+        ResolutionParam_Ltx25Fast = VideoChoice("LTX TwoFive Fast Video Resolution", "Resolution for LTX 2.5 Fast, up to 4K.", "1080p",
+            ["720p///720p", "1080p///1080p (Default)", "1440p///1440p", "2160p///2160p (4K)"], "fal_ltx25fast_params", -8);
+        AspectRatioParam_Ltx25 = VideoChoice("LTX TwoFive Video Aspect Ratio", "Aspect ratio for text-to-video. Image-to-video follows the input image.", "16:9",
+            ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)"], "fal_ltx25_aspect", -9);
+        FpsParam_Ltx25 = VideoChoice("LTX TwoFive Video Frame Rate", "Frames per second of the generated video.", "25",
+            ["24///24 fps", "25///25 fps (Default)", "50///50 fps"], "fal_ltx25_fps", -7, advanced: true);
+
+        DurationParam_Luma32 = VideoChoice("Luma ThreeTwo Video Duration", "Length of the generated video.", "5s", ["5s///5 seconds (Default)", "10s///10 seconds"], "fal_luma32_params", -10);
+        AspectRatioParam_Luma32 = VideoChoice("Luma ThreeTwo Video Aspect Ratio", "Aspect ratio for Ray 3.2.", "16:9",
+            ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "1:1///Square (1:1)", "4:3///Standard (4:3)", "3:4///Portrait (3:4)", "21:9///Cinematic (21:9)"], "fal_luma32_params", -9);
+        ResolutionParam_Luma32 = VideoChoice("Luma ThreeTwo Video Resolution", "Resolution for Ray 3.2.", "540p",
+            ["540p///540p (Default)", "720p///720p", "1080p///1080p (HD)"], "fal_luma32_params", -8);
+        LoopParam_Luma32 = T2IParamTypes.Register<bool>(new("Luma Loop Video", "Make the video loop seamlessly.", "false",
+            OrderPriority: -6, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_luma32_extras"));
+        HdrParam_Luma32 = T2IParamTypes.Register<bool>(new("Luma HDR Video", "Render in HDR.", "false",
+            OrderPriority: -5, Group: T2IParamTypes.GroupAdvancedVideo, FeatureFlag: "fal_luma32_extras"));
+
+        AspectRatioParam_Kandinsky6 = VideoChoice("Kandinsky Six Video Aspect Ratio", "Aspect ratio for text-to-video. Image-to-video follows the input image.", "16:9",
+            ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "1:1///Square (1:1)", "4:3///Standard (4:3)", "3:4///Portrait (3:4)"], "fal_kand6_aspect", -9);
+
+        DurationParam_H3Max = VideoChoice("MiniMax HThree Max Video Duration", "Length of the generated video in seconds.", "5",
+            ["5///5 seconds (Default)", "6///6 seconds", "8///8 seconds", "10///10 seconds", "12///12 seconds", "15///15 seconds"], "fal_h3max_params", -10);
+        ResolutionParam_H3Max = VideoChoice("MiniMax HThree Max Video Resolution", "Output resolution for H3 Max.", "768P",
+            ["480P///480P (Fastest)", "768P///768P (Default)", "1080P///1080P (HD)"], "fal_h3max_params", -8);
+        PromptExpansionModeParam_H3Max = VideoChoice("MiniMax HThree Max Prompt Expansion",
+            "How much effort to spend rewriting your prompt. 'Balanced' takes about a second, 'Quality' up to ~30s for a richer prompt, 'Disabled' uses it literally.", "balanced",
+            ["disabled///Disabled", "balanced///Balanced (Default)", "quality///Quality"], "fal_h3max_params", -4, advanced: true);
+
+        DurationParam_Omni = VideoChoice("Gemini Omni Video Duration", "Length of the generated video, 3 to 15 seconds.", "8", Secs(3, 15, 8), "fal_omni_params", -10);
+        AspectRatioParam_Omni = VideoChoice("Gemini Omni Video Aspect Ratio", "Aspect ratio for Gemini Omni.", "16:9",
+            ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)"], "fal_omni_params", -9);
+        ResolutionParam_Omni = VideoChoice("Gemini Omni Video Resolution", "Resolution for Gemini Omni, up to 4K.", "720p",
+            ["360p///360p (Fastest)", "720p///720p (Default)", "1080p///1080p (HD)", "4k///4K (Highest)"], "fal_omni_params", -8);
+
         ImageSizeParam_Flux2Edit = T2IParamTypes.Register<string>(new("FLUX Two Edit Image Size",
             "Output size for FLUX.2 editing. 'Auto' keeps the input image's dimensions.", "auto",
             GetValues: _ => ["auto///Auto (Match Input)", "square_hd///Square HD", "square///Square", "portrait_4_3///Portrait 4:3", "portrait_16_9///Portrait 16:9", "landscape_4_3///Landscape 4:3", "landscape_16_9///Landscape 16:9"],
@@ -1181,6 +1256,9 @@ public class SwarmUIAPIBackends : Extension
             "fal_wan_multishot", "fal_end_image_url", "fal_kling_turbo_params", "fal_seedance25_params", "fal_seedance2_duration",
             "fal_ref_images", "fal_ref_videos", "fal_ref_audio",
             "fal_h3_params", "fal_h3_aspect", "fal_h3_ref_aspect", "fal_flux3_params", "bfl_flux3_params",
+            "fal_wan3_params", "fal_vidu4_params", "fal_pixverse6_params", "fal_pixverse6_aspect",
+            "fal_ltx25pro_params", "fal_ltx25fast_params", "fal_ltx25_aspect", "fal_ltx25_fps",
+            "fal_luma32_params", "fal_luma32_extras", "fal_kand6_aspect", "fal_h3max_params", "fal_omni_params",
             "fal_img_common", "fal_img_size", "fal_img_steps", "fal_flux2_params", "fal_nb2_params",
             "fal_flux2_edit_params"
         ];
