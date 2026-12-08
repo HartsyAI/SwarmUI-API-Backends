@@ -122,12 +122,30 @@ const APIBackendsConfig = {
         // selectively shown for some BFL models via coreParamsToShow.
     ],
 
+    /// True if a param's feature flag belongs to this extension (a provider id or any model-level flag).
+    isExtensionFlag(flag) {
+        if (!flag || typeof flag !== 'string') {
+            return false;
+        }
+        const known = this.allApiFlags;
+        return flag.split(',').map(f => f.trim()).some(f => known.includes(f));
+    },
+
     get providerIds() {
         return Object.keys(this.providers);
     },
 
+    /// Every model-level flag the extension can set: the static per-provider lists plus every flag that appears in the
+    /// served capability map. Families add flags (fal_nb2_params, fal_img_size, ...) that are not in the static lists,
+    /// so without the union they were never cleared when switching models and parameters piled up.
     get allModelFlags() {
-        return Object.values(this.providers).flat();
+        const flags = new Set(Object.values(this.providers).flat());
+        for (const cap of Object.values(this.capabilities || {})) {
+            for (const flag of (cap.flags || [])) {
+                flags.add(flag);
+            }
+        }
+        return [...flags];
     },
 
     get allApiFlags() {
@@ -390,7 +408,11 @@ featureSetChangers.push(() => {
             currentGroup = currentGroup.parent;
         }
         if (inHiddenGroup) {
-            if (isApiModel) {
+            // The extension registers its own video params inside Swarm's local-only video groups; those must stay
+            // controlled by their own feature flags rather than being hidden with the rest of the group.
+            const groupFlag = param.hasOwnProperty('original_feature_flag_api_group') ? param.original_feature_flag_api_group : param.feature_flag;
+            const isExtensionParam = APIBackendsConfig.isExtensionFlag(groupFlag);
+            if (isApiModel && !isExtensionParam) {
                 if (!param.hasOwnProperty('original_feature_flag_api_group')) {
                     param.original_feature_flag_api_group = param.feature_flag;
                 }
@@ -409,13 +431,12 @@ featureSetChangers.push(() => {
     const activeModelFlags = APIBackendsConfig.getActiveModelFlags(curArch, modelName);
     // Remove: other providers + their model flags + inactive model flags from current provider
     const otherProviderIds = APIBackendsConfig.providerIds.filter(id => id !== curArch);
-    const otherProviderModelFlags = otherProviderIds.flatMap(id => APIBackendsConfig.providers[id] || []);
-    const currentProviderInactiveFlags = (APIBackendsConfig.providers[curArch] || []).filter(f => !activeModelFlags.includes(f));
+    // Every model flag that is not active for this model is removed, whichever provider or family set it.
+    const inactiveModelFlags = APIBackendsConfig.allModelFlags.filter(f => !activeModelFlags.includes(f));
     const removeFlags = [
         ...APIBackendsConfig.incompatibleFlags,
         ...otherProviderIds,
-        ...otherProviderModelFlags,
-        ...currentProviderInactiveFlags
+        ...inactiveModelFlags
     ];
     const addFlags = ['prompt', 'images', curArch, ...activeModelFlags];
     return [addFlags, removeFlags];

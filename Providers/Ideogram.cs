@@ -32,6 +32,7 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "generative")
             .WithFeatureFlag("ideogram_v1_params")
             .WithInitImage()
+            .WithFamily("image.ideogram")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -46,6 +47,8 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "high-quality")
             .WithFeatureFlag("ideogram_v2_params")
             .WithInitImage()
+            .WithExtraFlags("ideogram_style")
+            .WithFamily("image.ideogram")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -60,6 +63,8 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "fast")
             .WithFeatureFlag("ideogram_v2_params")
             .WithInitImage()
+            .WithExtraFlags("ideogram_style")
+            .WithFamily("image.ideogram")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -74,6 +79,8 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "generative")
             .WithFeatureFlag("ideogram_v2_params")
             .WithInitImage()
+            .WithExtraFlags("ideogram_style")
+            .WithFamily("image.ideogram")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -88,6 +95,8 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "premium", "high-quality")
             .WithFeatureFlag("ideogram_v3_params")
             .WithInitImage()
+            .WithExtraFlags("ideogram_style")
+            .WithFamily("image.ideogram")
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -102,6 +111,7 @@ public sealed class IdeogramProvider : IProviderSource
             .WithTags("text-rendering", "premium", "high-quality", "high-resolution")
             .WithFeatureFlag("ideogram_v4_params")
             .WithInitImage()
+            .WithFamily("image.ideogram")
             .Build()
     ];
 }
