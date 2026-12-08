@@ -89,7 +89,8 @@ public static class ModelCapabilities
         // Google, Ideogram and Grok carry their params on each model's own feature flag.
         ["image.google"] = [],
         ["image.ideogram"] = [],
-        ["image.grok"] = []
+        ["image.grok"] = [],
+        ["video.grok_native"] = []
     };
 
     /// <summary>Families of providers whose params are exposed by each model's own feature flag rather than by the
@@ -97,7 +98,7 @@ public static class ModelCapabilities
     private static readonly HashSet<string> NativeProviderFamilies =
     [
         "image.openai", "image.google", "image.ideogram", "image.grok",
-        "image.bfl", "image.bfl_steps", "video.bfl_flux3"
+        "image.bfl", "image.bfl_steps", "video.bfl_flux3", "video.grok_native"
     ];
 
     /// <summary>Families whose request builders send a per-call image count. Everything else produces exactly

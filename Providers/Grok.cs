@@ -3,7 +3,7 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-/// <summary>Grok (xAI) API provider for image generation.</summary>
+/// <summary>Grok (xAI) API provider for image and video generation.</summary>
 public sealed class GrokProvider : IProviderSource
 {
     public static GrokProvider Instance { get; } = new();
@@ -59,6 +59,49 @@ public sealed class GrokProvider : IProviderSource
             .WithFeatureFlag("grok_2_image_params")
             .WithInitImage()
             .WithFamily("image.grok")
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("grok-imagine-video-1.5")
+            .WithTitle("Grok Imagine Video 1.5")
+            .WithDescription("xAI's flagship video model: native 1080p, lip-synced speech and generated audio, clips up to 15 seconds")
+            .WithAuthor("xAI")
+            .WithDimensions(1280, 720)
+            .WithDate("2026")
+            .WithUsageHint("Text-to-video, or supply an Init Image to animate it (output then matches the image's aspect ratio)")
+            .WithTags("grok", "xai", "video", "audio")
+            .WithFeatureFlag("grok_video_params")
+            .WithFamily("video.grok_native")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("grok-imagine-video-1.5-lite")
+            .WithTitle("Grok Imagine Video 1.5 Lite")
+            .WithDescription("Lowest price per second for simple videos: text-to-video and image-to-video with audio, 1080p by upscaling 720p")
+            .WithAuthor("xAI")
+            .WithDimensions(1280, 720)
+            .WithDate("2026")
+            .WithUsageHint("Text-to-video, or supply an Init Image to animate it")
+            .WithTags("grok", "xai", "video", "audio", "fast")
+            .WithFeatureFlag("grok_video_params")
+            .WithFamily("video.grok_native")
+            .WithInitImage()
+            .Build(),
+
+        ModelDefinitionBuilder.Create()
+            .WithId("grok-imagine-video")
+            .WithTitle("Grok Imagine Video")
+            .WithDescription("First-generation Grok Imagine video model: text-to-video and image-to-video up to 720p, clips up to 15 seconds")
+            .WithAuthor("xAI")
+            .WithDimensions(1280, 720)
+            .WithDate("2026")
+            .WithUsageHint("Text-to-video, or supply an Init Image to animate it; resolution is capped at 720p")
+            .WithTags("grok", "xai", "video", "audio")
+            .WithFeatureFlag("grok_video_params")
+            .WithExtraFlags("grok_video_720")
+            .WithFamily("video.grok_native")
+            .WithInitImage()
             .Build()
     ];
 }
