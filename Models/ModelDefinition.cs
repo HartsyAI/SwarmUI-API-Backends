@@ -11,53 +11,38 @@ public enum ModelModality
     Utility
 }
 
-/// <summary>Type-safe definition for an API model. Used by ModelFactory to create T2IModel instances.</summary>
 public sealed class ModelDefinition
 {
-    /// <summary>Unique model identifier (e.g., "gpt-image-2", "flux/dev").</summary>
     public required string Id { get; init; }
 
-    /// <summary>Display title for the model.</summary>
     public required string Title { get; init; }
 
-    /// <summary>Description of the model's capabilities.</summary>
     public required string Description { get; init; }
 
-    /// <summary>Author/creator of the model.</summary>
     public string Author { get; init; } = "";
 
-    /// <summary>Standard output width in pixels.</summary>
     public int StandardWidth { get; init; } = 1024;
 
-    /// <summary>Standard output height in pixels.</summary>
     public int StandardHeight { get; init; } = 1024;
 
-    /// <summary>Path to preview image file (relative to extension root).</summary>
     public string PreviewImagePath { get; init; } = "";
 
-    /// <summary>Release date/year of the model.</summary>
     public string Date { get; init; } = "";
 
-    /// <summary>License type (e.g., "Commercial", "Apache 2.0").</summary>
     public string License { get; init; } = "Commercial";
 
-    /// <summary>Usage hint shown to users.</summary>
     public string UsageHint { get; init; } = "";
 
-    /// <summary>Tags for categorization and filtering.</summary>
     public string[] Tags { get; init; } = [];
 
-    /// <summary>Feature flag for parameter visibility (e.g., "gpt-image-2_params").</summary>
     public string FeatureFlag { get; init; } = "";
 
-    /// <summary>Optional model-specific endpoint path override.</summary>
     public string EndpointOverride { get; init; } = "";
 
     /// <summary>Which parameter family this model belongs to, as "modality.variant" (e.g. "video.veo", "image.aspect").
     /// Drives request building, UI param visibility and output handling. Declared, never inferred from the model name.</summary>
     public string Family { get; init; } = "image.standard";
 
-    /// <summary>Whether this model accepts an input/reference image via the core InitImage param.</summary>
     public bool SupportsInitImage { get; init; }
 
     /// <summary>Extra feature flags beyond the family's own, for models with additional param groups.</summary>
@@ -71,42 +56,30 @@ public sealed class ModelDefinition
         _ => ModelModality.Image
     };
 
-    /// <summary>Creates the full model name with provider prefix.</summary>
     public string GetFullName(string providerPrefix) => $"API Models/{providerPrefix}/{Id}";
 }
 
-/// <summary>Type-safe definition for an API provider.</summary>
 public sealed class ProviderDefinition
 {
-    /// <summary>Unique provider identifier (e.g., "openai_api", "fal_api").</summary>
     public required string Id { get; init; }
 
-    /// <summary>Display name of the provider.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Prefix used in model names (e.g., "OpenAI", "Fal").</summary>
     public required string ModelPrefix { get; init; }
 
-    /// <summary>Base URL for API requests.</summary>
     public required string BaseUrl { get; init; }
 
-    /// <summary>Authorization header type (e.g., "Bearer", "x-api-key").</summary>
     public string AuthHeaderType { get; init; } = "Bearer";
 
-    /// <summary>Custom auth header name if not using standard Authorization header.</summary>
     public string CustomAuthHeader { get; init; } = "";
 
-    /// <summary>Model class ID for SwarmUI categorization.</summary>
     public required string ModelClassId { get; init; }
 
-    /// <summary>Model class display name.</summary>
     public required string ModelClassName { get; init; }
 
-    /// <summary>All models available from this provider.</summary>
     public required IReadOnlyList<ModelDefinition> Models { get; init; }
 }
 
-/// <summary>Builder for creating ModelDefinition instances with fluent syntax.</summary>
 public sealed class ModelDefinitionBuilder
 {
     private string _id = "";
@@ -170,11 +143,9 @@ public sealed class ModelDefinitionBuilder
         };
     }
 
-    /// <summary>Creates a new builder instance.</summary>
     public static ModelDefinitionBuilder Create() => new();
 }
 
-/// <summary>Builder for creating ProviderDefinition instances with fluent syntax.</summary>
 public sealed class ProviderDefinitionBuilder
 {
     private string _id = "";
@@ -228,6 +199,5 @@ public sealed class ProviderDefinitionBuilder
         };
     }
 
-    /// <summary>Creates a new builder instance.</summary>
     public static ProviderDefinitionBuilder Create() => new();
 }

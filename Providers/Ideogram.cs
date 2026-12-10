@@ -3,7 +3,6 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-/// <summary>Ideogram API provider for text rendering focused image generation.</summary>
 public sealed class IdeogramProvider : IProviderSource
 {
     public static IdeogramProvider Instance { get; } = new();

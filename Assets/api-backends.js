@@ -18,14 +18,13 @@ const APIBackendsConfig = {
         return this.capabilities[modelName] || null;
     },
 
-    // Provider IDs mapped to their model-specific feature flags
     providers: {
         openai_api: ['gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
         ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_v46_params', 'ideogram_copyright', 'ideogram_aspect', 'ideogram_style'],
         bfl_api: ['flux_ultra_params', 'flux_pro_params', 'flux_dev_params', 'flux_kontext_pro_params', 'flux_kontext_max_params', 'flux_2_max_params', 'flux_2_pro_params', 'flux_2_flex_params', 'flux_2_klein_params', 'bfl_prompt_enhance', 'bfl_flux3_params'],
         grok_api: ['grok_2_image_params', 'grok_video_params', 'grok_video_720'],
         google_api: ['google_gemini_params', 'google_gemini3_params'],
-        fal_api: ['fal_t2i_params', 'fal_i2i_params', 'fal_video_params', 'fal_utility_params', 'fal_aspect_image', 'fal_resolution_image', 'fal_recraft_params', 'fal_kling_video_params', 'fal_veo_video_params', 'fal_minimax_video_params', 'fal_luma_video_params', 'fal_hunyuan_video_params', 'fal_seedance2_video_params', 'fal_seedance1_video_params', 'fal_seedance_ref_params']
+        fal_api: ['fal_t2i_params', 'fal_i2i_params', 'fal_video_params', 'fal_utility_params', 'fal_aspect_image', 'fal_resolution_image', 'fal_recraft_params', 'fal_kling_video_params', 'fal_veo_video_params', 'fal_minimax_video_params', 'fal_seedance2_video_params', 'fal_seedance1_video_params', 'fal_seedance_ref_params']
     },
 
     // Model name patterns to feature flags (order matters)
@@ -44,7 +43,6 @@ const APIBackendsConfig = {
         ]
     },
 
-    // Core Swarm params to SHOW (unhide) for specific API models
     coreParamsToShow: {
         bfl_api: {
             'flux-pro-1.1-ultra': ['seed', 'aspectratio', 'initimage'],
@@ -77,7 +75,6 @@ const APIBackendsConfig = {
         }
     },
 
-    // All core params to potentially hide for API models
     coreParamsToHide: [
         'steps', 'cfgscale', 'width', 'height', 'sidelength', 'aspectratio',
         'seed', 'batchsize', 'initimage', 'initimagecreativity', 'initimageresettonorm',
@@ -89,7 +86,6 @@ const APIBackendsConfig = {
         'modelspecificenhancements'
     ],
 
-    // Features incompatible with API backends (local-only)
     incompatibleFlags: [
         'sampling', 'refiners', 'controlnet', 'variation_seed', 'video',
         'autowebui', 'comfyui', 'frameinterps', 'ipadapter', 'sdxl',
@@ -154,7 +150,6 @@ const APIBackendsConfig = {
         return [...this.providerIds, ...this.allModelFlags];
     },
 
-    // Determine the active model-specific feature flag based on the selected model
     getActiveModelFlags(curArch, modelName) {
         // Declared capabilities win over any name-based guessing.
         const cap = this.capabilityFor(modelName);
@@ -185,24 +180,19 @@ const APIBackendsConfig = {
         return flags;
     },
 
-    // OpenAI capability-based flags per model
     getOpenAIModelFlags(modelName) {
         let flags = [];
         // Model-specific flag (gpt-image-2.5-* IDs also match 'gpt-image-2')
         if (modelName.includes('gpt-image-2')) flags.push('gpt-image-2_params');
-        // Shared GPT Image params (quality, background, moderation, output format, compression)
         if (modelName.includes('gpt-image-')) flags.push('gpt_image_params');
-        // Image size param: all OpenAI image models
         flags.push('openai_image_size');
         return flags;
     },
 
-    // Ideogram capability-based flags per model
     getIdeogramModelFlags(modelName) {
         let flags = [];
         if (modelName.includes('ideogram-4-')) { flags.push('ideogram_v46_params', 'ideogram_copyright'); return flags; }
         if (modelName.includes('V_4')) { flags.push('ideogram_v4_params', 'ideogram_copyright'); return flags; }
-        // Model-specific flag
         if (modelName.includes('V_3')) flags.push('ideogram_v3_params');
         else if (modelName.includes('V_2_TURBO')) flags.push('ideogram_v2_params');
         else if (modelName.includes('V_2')) flags.push('ideogram_v2_params');
@@ -236,11 +226,8 @@ const APIBackendsConfig = {
         if (modelName.includes('/Utility/')) {
             return ['fal_utility_params'];
         }
-        // Video model detection: check suffix OR known video model patterns
         let isVideo = modelName.endsWith('-t2v') || modelName.endsWith('-i2v') || modelName.endsWith('-ref2v');
         if (!isVideo) {
-            // Catch video models that don't follow -t2v/-i2v naming
-            if (modelName.includes('/CogVideoX/')) isVideo = true;
             if (modelName.includes('/Mochi/')) isVideo = true;
             if (modelName.includes('grok-imagine-video-edit')) isVideo = true;
         }
@@ -253,63 +240,48 @@ const APIBackendsConfig = {
             }
             if (modelName.includes('seedance') && modelName.includes('1.0')) return ['fal_seedance1_video_params'];
             if (modelName.includes('/MiniMax/')) return ['fal_minimax_video_params'];
-            if (modelName.includes('/Luma/')) return ['fal_luma_video_params'];
-            if (modelName.includes('/Hunyuan/')) return ['fal_hunyuan_video_params'];
             return ['fal_video_params'];
         }
-        // === IMAGE MODEL FLAGS (per-family) ===
         let flags = [];
         let isEdit = this.isFalEditModel(modelName);
         if (isEdit) flags.push('fal_i2i_params');
-        // FLUX Pro Ultra: aspect_ratio, NO image_size/steps/guidance
         if (modelName.includes('flux-pro-ultra')) {
             flags.push('fal_aspect_image');
             return flags;
         }
-        // Kling Image: aspect_ratio + resolution, NO image_size/steps/guidance/seed
         if (modelName.includes('/Kling/') && modelName.includes('kling-image')) {
             flags.push('fal_aspect_image', 'fal_resolution_image');
             return flags;
         }
-        // Nano Banana Pro (Google via Fal): aspect_ratio + resolution, NO image_size/steps/guidance
         if (modelName.includes('nano-banana-pro')) {
             flags.push('fal_aspect_image', 'fal_resolution_image');
             return flags;
         }
-        // Grok Imagine Image (+ edit): aspect_ratio, NO image_size/steps/guidance/seed
         if (modelName.includes('/Grok/grok-imagine-image') && !modelName.includes('-video')) {
             flags.push('fal_aspect_image');
             return flags;
         }
-        // MiniMax Image: aspect_ratio, NO image_size/steps/guidance/seed
         if (modelName.includes('/MiniMax/minimax-image')) {
             flags.push('fal_aspect_image');
             return flags;
         }
-        // Bria FIBO: aspect_ratio + steps/guidance (uses standard t2i for steps/guidance/seed)
         if (modelName.includes('/Bria/bria-fibo') && !modelName.includes('-edit')) {
             flags.push('fal_aspect_image', 'fal_t2i_params');
             return flags;
         }
-        // ImagineArt: aspect_ratio + seed only, NO image_size/steps/guidance
         if (modelName.includes('/ImagineArt/')) {
             flags.push('fal_aspect_image');
             return flags;
         }
-        // Recraft V3: image_size + style, NO steps/guidance/seed
         if (modelName.includes('/Recraft/')) {
             flags.push('fal_recraft_params');
             return flags;
         }
-        // Standard models get fal_t2i_params (image_size, steps, guidance, seed, safety, output_format)
-        // Negative prompt uses core Swarm NegativePrompt param (no separate flag needed)
         flags.push('fal_t2i_params');
         return flags;
     },
 
-    // Check if a Fal model is an image editing / image-to-image model
     isFalEditModel(modelName) {
-        // Explicit edit model patterns
         if (modelName.endsWith('-edit')) return true;
         if (modelName.endsWith('-i2i')) return true;
         if (modelName.includes('kontext')) return true;
@@ -319,7 +291,6 @@ const APIBackendsConfig = {
         return false;
     },
 
-    // Check if a core Swarm param should be shown for the current API model
     shouldShowCoreParam(curArch, modelName, paramId) {
         // Declared capabilities decide image input: covers reference models (UNO, InstantCharacter)
         // and -ref2v models that the old name patterns never matched.
@@ -339,12 +310,9 @@ const APIBackendsConfig = {
             const flags = cap.flags || [];
             return flags.includes('fal_t2i_params') || flags.includes('fal_img_steps');
         }
-        // Flag-based core param visibility for Fal models
         if (curArch === 'fal_api') {
             const flags = this.getFalModelFlags(modelName);
-            // Models with fal_t2i_params use core Steps + CFG Scale
             if (['steps', 'cfgscale'].includes(paramId) && flags.includes('fal_t2i_params')) return true;
-            // Edit/I2I models use core Init Image
             if (paramId === 'initimage' && flags.includes('fal_i2i_params')) return true;
         }
         if (curArch === 'ideogram_api' && modelName.includes('V_4')) {
@@ -368,7 +336,6 @@ const APIBackendsConfig = {
     }
 };
 
-// Feature set changer - controls parameter visibility for API models
 featureSetChangers.push(() => {
     if (!gen_param_types) {
         return [[], []];
@@ -378,12 +345,9 @@ featureSetChangers.push(() => {
     const modelName = currentModelHelper.curModel || '';
     const isApiModel = APIBackendsConfig.providerIds.includes(curArch);
 
-    // Handle core Swarm param visibility for API models
     for (let param of gen_param_types) {
-        // Hide individual core params that don't apply to API models
         if (APIBackendsConfig.coreParamsToHide.includes(param.id)) {
             if (isApiModel) {
-                // Save original feature flag on first encounter
                 if (!param.hasOwnProperty('original_feature_flag_api')) {
                     param.original_feature_flag_api = param.feature_flag;
                 }
@@ -396,12 +360,10 @@ featureSetChangers.push(() => {
                     param.feature_flag = '__api_incompatible__';
                 }
             } else if (param.hasOwnProperty('original_feature_flag_api')) {
-                // Restore original when switching back to a local model
                 param.feature_flag = param.original_feature_flag_api;
                 delete param.original_feature_flag_api;
             }
         }
-        // Hide params belonging to local-only groups (Regional Prompting, Segment Refining, etc.)
         let inHiddenGroup = false;
         let currentGroup = param.group;
         while (currentGroup) {
@@ -427,13 +389,10 @@ featureSetChangers.push(() => {
             }
         }
     }
-    // Not using API model - remove all API-specific flags
     if (!isApiModel) {
         return [[], APIBackendsConfig.allApiFlags];
     }
-    // Determine which model-specific flags should be active
     const activeModelFlags = APIBackendsConfig.getActiveModelFlags(curArch, modelName);
-    // Remove: other providers + their model flags + inactive model flags from current provider
     const otherProviderIds = APIBackendsConfig.providerIds.filter(id => id !== curArch);
     // Every model flag that is not active for this model is removed, whichever provider or family set it.
     const inactiveModelFlags = APIBackendsConfig.allModelFlags.filter(f => !activeModelFlags.includes(f));
@@ -446,7 +405,6 @@ featureSetChangers.push(() => {
     return [addFlags, removeFlags];
 });
 
-// Run setup when model changes
 if (typeof addModelChangeCallback === 'function') {
     addModelChangeCallback(() => {
         console.log(`[api-backends] Model changed to: ${currentModelHelper.curArch} (${currentModelHelper.curModel})`);
@@ -475,7 +433,6 @@ function loadAPIBackendCapabilities() {
     });
 }
 
-// Initial setup
 setTimeout(() => {
     console.log('[api-backends] Initial parameter setup starting');
     loadAPIBackendCapabilities();
@@ -483,7 +440,6 @@ setTimeout(() => {
     hideUnsupportableParams();
 }, 500);
 
-// Style backend setting checkboxes as toggle switches
 (function() {
     const style = document.createElement('style');
     style.textContent = `

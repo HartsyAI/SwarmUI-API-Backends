@@ -15,7 +15,6 @@ public static class APIBackendsAPI
         API.RegisterAPICall(APIBackendsListModelCapabilities, false, APIBackendsPermissions.PermViewCapabilities);
     }
 
-    /// <summary>Returns every API model's param family, modality, feature flags and image-input support.</summary>
     public static async Task<JObject> APIBackendsListModelCapabilities(Session session)
     {
         return await Task.FromResult(ModelCapabilities.BuildClientMap());
