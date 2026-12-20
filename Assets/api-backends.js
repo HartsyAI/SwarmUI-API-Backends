@@ -19,7 +19,7 @@ const APIBackendsConfig = {
     },
 
     providers: {
-        api_cloud_audio: ['api_fal_sfx', 'api_fal_speech'],
+        api_cloud_audio: ['api_fal_sfx', 'api_fal_speech', 'api_fal_music'],
         openai_api: ['gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
         ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_v46_params', 'ideogram_copyright', 'ideogram_aspect', 'ideogram_style'],
         bfl_api: ['flux_ultra_params', 'flux_pro_params', 'flux_dev_params', 'flux_kontext_pro_params', 'flux_kontext_max_params', 'flux_2_max_params', 'flux_2_pro_params', 'flux_2_flex_params', 'flux_2_klein_params', 'bfl_prompt_enhance', 'bfl_flux3_params'],
@@ -476,6 +476,18 @@ postParamBuildSteps.push(() => {
         values: { falspeechvoice: voice },
         notice: translate('Send the prompt to fal for paid ElevenLabs speech? Billed by character. Voice') + ' ' + voice
     }));
+    installFalSoundButton('cloudmusic', 'audio.fal_music', 'falmusicseconds', 'Generate paid music once', 'pay-fal-music', value => {
+        let seconds = Number(value);
+        if (!Number.isInteger(seconds) || seconds < 3 || seconds > 60) {
+            showError(translate('Choose a whole number of seconds between 3 and 60.'));
+            return;
+        }
+        let instrumental = document.getElementById('input_falinstrumental').checked;
+        return {
+            values: { falmusicseconds: seconds, falinstrumental: instrumental },
+            notice: translate('Send the prompt to fal for paid ElevenLabs music? Billing rounds up to a whole minute. Duration in seconds') + ' ' + seconds
+        };
+    });
 });
 hideParamCallbacks.push(() => {
     // An invisible parameter still participates in getGenInput unless explicitly excluded.

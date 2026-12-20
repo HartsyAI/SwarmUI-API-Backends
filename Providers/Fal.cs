@@ -57,6 +57,15 @@ public sealed class FalProvider : IProviderSource
             .WithFamily("audio.fal_speech")
             .WithTags("audio", "speech", "tts", "paid")
             .WithEndpointOverride("elevenlabs/tts/eleven-v4")
+            .Build(),
+        ModelDefinitionBuilder.Create()
+            .WithId("Audio/Music/elevenlabs-v2")
+            .WithTitle("ElevenLabs Music v2 (paid via fal)")
+            .WithDescription("Generate 3 to 60 seconds of music. Billing rounds up to a whole minute.")
+            .WithAuthor("ElevenLabs")
+            .WithFamily("audio.fal_music")
+            .WithTags("audio", "music", "paid")
+            .WithEndpointOverride("elevenlabs/music/v2")
             .Build()])
         .Build();
 

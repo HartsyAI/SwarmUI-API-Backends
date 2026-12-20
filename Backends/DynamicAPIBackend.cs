@@ -68,7 +68,7 @@ public class DynamicAPIBackend : APIAbstractBackend
         [ConfigComment("Enable Fal.ai API models (600+ models including FLUX, SD, Recraft, etc.).")]
         public bool EnableFal = false;
 
-        [ConfigComment("Cloud Audio — enable paid fal sound effects and speech. Requires the AudioLab extension and each user's fal key.")]
+        [ConfigComment("Cloud Audio — enable paid fal sound effects, speech and music. Requires the AudioLab extension and each user's fal key.")]
         public bool EnableFalAudio = false;
 
         [ConfigComment("Custom Base URL (optional). Overrides the default base URL for the selected provider during generation.")]

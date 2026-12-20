@@ -14,6 +14,7 @@ public sealed partial class BackendTests
 {
     private const string Sound = "API Models/Fal/Audio/Sound Effects/elevenlabs-v3";
 
+    private const string Music = "API Models/Fal/Audio/Music/elevenlabs-v2";
     private const string Speech = "API Models/Fal/Audio/Speech/eleven-v4";
 
     private sealed class OfflineFal : HttpMessageHandler
@@ -26,10 +27,10 @@ public sealed partial class BackendTests
         internal byte[] Media = SilentMp3();
         internal bool Cancel;
 
-        private static byte[] SilentMp3()
+        internal static byte[] SilentMp3(int frames = 40)
         {
-            // Forty silent MPEG-1 Layer III frames, 128 kbps and 44.1 kHz.
-            byte[] bytes = new byte[417 * 40];
+            // Silent MPEG-1 Layer III frames, 128 kbps and 44.1 kHz.
+            byte[] bytes = new byte[417 * frames];
             for (int i = 0; i < bytes.Length; i += 417)
             {
                 bytes[i] = 255;
@@ -93,7 +94,12 @@ public sealed partial class BackendTests
         input.SourceSession.User.CalculatedRole.Data.PermissionFlags.Add("use_api_cloud_audio");
         input.Set(T2IParamTypes.Prompt, "surf breaking");
         string approval = "pay-fal";
-        if (model == Speech)
+        if (model == Music)
+        {
+            input.Set(FalAudio.MusicSeconds, 15);
+            approval = "pay-fal-music";
+        }
+        else if (model == Speech)
         {
             input.Set(FalAudio.Voice, "Aria");
             approval = "pay-fal-speech";
@@ -119,7 +125,8 @@ public sealed partial class BackendTests
         api.Settings.EnableFalAudio = true;
         api.Settings.EnableFal = false;
         await api.Init();
-        Assert.Equal(new[] { Sound, Speech }, api.Models["Stable-Diffusion"].Order());
+        Assert.Contains("api_fal_music", api.SupportedFeatures);
+        Assert.Equal(new[] { Music, Sound, Speech }, api.Models["Stable-Diffusion"].Order());
         Assert.Contains("api_fal_speech", api.SupportedFeatures);
         Assert.Contains("api_fal_sfx", api.SupportedFeatures);
         Assert.Equal("api_cloud_audio", Program.MainSDModels.Models[Sound].ModelClass.ID);
@@ -198,6 +205,94 @@ public sealed partial class BackendTests
             await Assert.ThrowsAsync<SwarmUserErrorException>(() => pilot.Api.GenerateLive(input, "0", _ => {}));
         }
         Assert.Empty(pilot.Handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(3, false)]
+    [InlineData(60, true)]
+    public async Task MusicSendsMillisecondsAndInstrumentalMode(int seconds, bool instrumental)
+    {
+        await using Pilot pilot = new();
+        await pilot.Api.Init();
+        pilot.Handler.Endpoint = "elevenlabs/music/v2";
+        // Each MPEG-1 Layer III frame carries 1,152 samples.
+        pilot.Handler.Media = OfflineFal.SilentMp3(seconds * 44100 / 1152);
+        if (instrumental)
+        {
+            pilot.Handler.Location = "https://storage.googleapis.com/falserverless/music.mp3";
+        }
+        T2IParamInput input = Approved(Music);
+        input.Set(FalAudio.MusicSeconds, seconds);
+        if (instrumental)
+        {
+            input.Set(FalAudio.Instrumental, true);
+        }
+        T2IEngine.PreGenerateEvent(new(input));
+        Assert.Contains("api_fal_music", input.RequiredFlags);
+        List<object> output = [];
+        await pilot.Api.GenerateLive(input, "0", output.Add);
+        Assert.Equal(pilot.Handler.Media, Assert.Single(output.OfType<AudioFile>()).RawData);
+        Assert.Equal(new[] { "force_instrumental", "music_length_ms", "output_format", "prompt" },
+            pilot.Handler.Body.Properties().Select(p => p.Name).Order());
+        Assert.Equal(seconds * 1000, (int)pilot.Handler.Body["music_length_ms"]);
+        Assert.Equal(instrumental, (bool)pilot.Handler.Body["force_instrumental"]);
+        Assert.Equal("surf breaking", (string)pilot.Handler.Body["prompt"]);
+        Assert.Equal("mp3_44100_128", (string)pilot.Handler.Body["output_format"]);
+        await Assert.ThrowsAsync<SwarmUserErrorException>(() => pilot.Api.GenerateLive(input.Clone(), "1", output.Add));
+        Assert.Equal(new[] { HttpMethod.Post, HttpMethod.Get }, pilot.Handler.Calls);
+    }
+
+    [Fact]
+    public async Task RejectMusicLongerThanTheDurationLimit()
+    {
+        await using Pilot pilot = new();
+        await pilot.Api.Init();
+        pilot.Handler.Endpoint = "elevenlabs/music/v2";
+        pilot.Handler.Media = OfflineFal.SilentMp3(65 * 44100 / 1152);
+        List<object> output = [];
+        await Assert.ThrowsAsync<SwarmUserErrorException>(() => pilot.Api.GenerateLive(Approved(Music), "0", output.Add));
+        Assert.Empty(output.OfType<AudioFile>());
+        Assert.Equal(new[] { HttpMethod.Post, HttpMethod.Get }, pilot.Handler.Calls);
+    }
+
+    [Fact]
+    public async Task MusicChecksDurationPromptAndApprovalBeforeSubmitting()
+    {
+        await using Pilot pilot = new();
+        await pilot.Api.Init();
+        foreach (Action<T2IParamInput> change in new Action<T2IParamInput>[] {
+            i => i.Remove(FalAudio.MusicSeconds.Type),
+            i => i.Set(FalAudio.MusicSeconds, 2),
+            i => i.Set(FalAudio.MusicSeconds, 61),
+            i => i.Set(T2IParamTypes.Prompt, new string('a', 1001)),
+            i => i.Set(FalAudio.Voice, "Aria"),
+            i => i.Set(FalAudio.Duration, 3d),
+            i => i.Set(FalAudio.Approval, Approved(Speech).Get(FalAudio.Approval))
+        })
+        {
+            T2IParamInput input = Approved(Music);
+            change(input);
+            await Assert.ThrowsAsync<SwarmUserErrorException>(() => pilot.Api.GenerateLive(input, "0", _ => {}));
+        }
+        Assert.Empty(pilot.Handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(Music, "https://storage.googleapis.com/falserverless-other/file.mp3")]
+    [InlineData(Music, "https://storage.googleapis.com/falserverless/../other/file.mp3")]
+    [InlineData(Music, "https://storage.googleapis.com.example.org/falserverless/file.mp3")]
+    [InlineData(Sound, "https://storage.googleapis.com/falserverless/file.mp3")]
+    public async Task OnlyMusicCanUseTheFalStorageBucket(string model, string url)
+    {
+        await using Pilot pilot = new();
+        await pilot.Api.Init();
+        if (model == Music)
+        {
+            pilot.Handler.Endpoint = "elevenlabs/music/v2";
+        }
+        pilot.Handler.Location = url;
+        await Assert.ThrowsAsync<SwarmUserErrorException>(() => pilot.Api.GenerateLive(Approved(model), "0", _ => {}));
+        Assert.Equal(HttpMethod.Post, Assert.Single(pilot.Handler.Calls));
     }
 
     [Fact]
