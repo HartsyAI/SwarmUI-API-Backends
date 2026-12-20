@@ -1,15 +1,12 @@
 using Newtonsoft.Json.Linq;
-using SwarmUI.Core;
 using SwarmUI.Text2Image;
 using SwarmUI.Utils;
 using SwarmUI.Media;
-using SwarmUI.Accounts;
 using SwarmUI.Backends;
 using Hartsy.Extensions.APIBackends.Models;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System;
-using System.Text;
 
 namespace Hartsy.Extensions.APIBackends.Backends;
 
@@ -19,35 +16,12 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
 
     protected readonly HashSet<string> SupportedFeatureSet = [];
 
-    protected abstract APIProviderMetadata ActiveProvider { get; }
+    /// <summary>Resolve permissions, credentials and request handling together for the selected model.</summary>
+    internal abstract (RequestConfig Config, string Key) Authorize(T2IParamInput input);
 
-    protected abstract string CustomBaseUrl { get; }
+    protected abstract string GetBaseUrl(T2IParamInput input, string defaultUrl);
 
-    protected abstract PermInfo GetRequiredPermission();
-
-    protected abstract string GetBaseUrl(T2IParamInput input);
-
-    protected abstract HttpRequestMessage CreateHttpRequest(string baseUrl, JObject requestBody, T2IParamInput input);
-
-    protected abstract string GetApiKey(T2IParamInput input);
-
-    protected void CheckPermissions(T2IParamInput input)
-    {
-        try
-        {
-            PermInfo requiredPermission = GetRequiredPermission();
-            if (!input.SourceSession.User.HasPermission(requiredPermission))
-            {
-                Logs.Warning($"[APIAbstractBackend] {GetType().Name} - User lacks required permission");
-                throw new Exception($"You do not have permission to use this API provider");
-            }
-        }
-        catch (Exception ex)
-        {
-            Logs.Error($"[APIAbstractBackend] {GetType().Name} - Error checking permissions: {ex.Message}");
-            throw;
-        }
-    }
+    protected abstract HttpRequestMessage CreateHttpRequest(string baseUrl, JObject requestBody, T2IParamInput input, string apiKey);
 
     /// <summary>Max length a string value may reach in a log before it's replaced by a size marker.</summary>
     private const int LogElideThreshold = 192;
@@ -90,34 +64,6 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         return token;
     }
 
-    protected virtual JObject BuildRequestBody(T2IParamInput input)
-    {
-        try
-        {
-            JObject requestBody = ActiveProvider.RequestConfig.BuildRequest(input);
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Built request body: {SummarizeForLog(requestBody)}");
-            return requestBody;
-        }
-        catch (Exception ex)
-        {
-            Logs.Error($"[APIAbstractBackend] {GetType().Name} - Error building request body: {ex.Message}");
-            throw;
-        }
-    }
-
-    protected virtual async Task<byte[][]> ProcessResponse(JObject responseJson, string apiKey)
-    {
-        try
-        {
-            return await ActiveProvider.RequestConfig.ProcessResponse(responseJson, apiKey);
-        }
-        catch (Exception ex)
-        {
-            Logs.Error($"[APIAbstractBackend] {GetType().Name} - Error processing API response: {ex.Message}");
-            throw;
-        }
-    }
-
     public override async Task<bool> LoadModel(T2IModel model, T2IParamInput input)
     {
         try
@@ -153,11 +99,11 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         try
         {
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Starting generation with model: {CurrentModelName}");
-            CheckPermissions(input);
-            string baseUrl = GetBaseUrl(input);
+            (RequestConfig config, string apiKey) = Authorize(input);
+            string baseUrl = GetBaseUrl(input, config.BaseUrl);
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Using base URL: {baseUrl}");
-            JObject requestBody = BuildRequestBody(input);
-            using HttpRequestMessage request = CreateHttpRequest(baseUrl, requestBody, input);
+            JObject requestBody = config.BuildRequest(input);
+            using HttpRequestMessage request = CreateHttpRequest(baseUrl, requestBody, input, apiKey);
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - {request.Method} {request.RequestUri}");
             if (request.Content is not null)
             {
@@ -182,8 +128,7 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Received successful response: {response.StatusCode}");
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Response body: {(responseText.Length > LogResponseLimit ? $"{responseText[..LogResponseLimit]}… ({responseText.Length} chars)" : responseText)}");
             JObject responseJson = JObject.Parse(responseText);
-            string apiKey = GetApiKey(input);
-            byte[][] data = await ProcessResponse(responseJson, apiKey);
+            byte[][] data = await config.ProcessResponse(responseJson, apiKey);
             MediaType mediaType = DetermineResponseMediaType(responseJson, input);
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Response media type: {mediaType.Extension}, {data.Length} result(s)");
             return [.. data.Select(d => new Image(d, mediaType))];
