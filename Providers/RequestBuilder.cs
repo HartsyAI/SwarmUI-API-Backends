@@ -949,8 +949,12 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         ["audio.fal_sfx"] = (i, r, m) =>
         {
             r["text"] = i.Get(T2IParamTypes.Prompt);
-            r["duration_seconds"] = i.Get(FalSoundEffects.Duration);
-            r["output_format"] = "mp3_44100_128";
+            r["duration_seconds"] = i.Get(FalAudio.Duration);
+        },
+        ["audio.fal_speech"] = (i, r, m) =>
+        {
+            r["text"] = i.Get(T2IParamTypes.Prompt);
+            r["voice"] = i.Get(FalAudio.Voice);
         },
         ["image.standard"] = (i, r, m) => BuildStandardImageParams(i, r),
         ["image.flux2"] = (i, r, m) => BuildFlux2ImageParams(i, r),
@@ -1053,6 +1057,7 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         if (model.Modality == ModelModality.Audio)
         {
             buildFamily(input, request, model);
+            request["output_format"] = "mp3_44100_128";
             return request;
         }
         if (model.Modality != ModelModality.Utility)

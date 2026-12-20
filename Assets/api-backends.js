@@ -19,7 +19,7 @@ const APIBackendsConfig = {
     },
 
     providers: {
-        api_cloud_audio: ['api_fal_sfx'],
+        api_cloud_audio: ['api_fal_sfx', 'api_fal_speech'],
         openai_api: ['gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
         ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_v46_params', 'ideogram_copyright', 'ideogram_aspect', 'ideogram_style'],
         bfl_api: ['flux_ultra_params', 'flux_pro_params', 'flux_dev_params', 'flux_kontext_pro_params', 'flux_kontext_max_params', 'flux_2_max_params', 'flux_2_pro_params', 'flux_2_flex_params', 'flux_2_klein_params', 'bfl_prompt_enhance', 'bfl_flux3_params'],
@@ -418,51 +418,65 @@ featureSetChangers.push(() => {
 });
 
 // Keep the authorization out of form state. Only a deliberate click adds it to this one Generate call.
-function installFalSoundButton() {
-    let group = document.getElementById('input_group_content_cloudsoundeffects');
+function installFalSoundButton(groupId, family, control, label, approval, read) {
+    let group = document.getElementById('input_group_content_' + groupId);
     if (!group || group.querySelector('.api-paid-sound')) {
         return;
     }
     let button = document.createElement('button');
     button.type = 'button';
     button.className = 'basic-button api-paid-sound';
-    button.innerText = translate('Generate paid sound once');
+    button.innerText = translate(label);
     button.onclick = event => {
         let name = currentModelHelper.curModel;
-        let duration = gen_param_types.find(param => param.id == 'falsoundseconds');
-        if (!event.isTrusted || button.disabled || !duration || !isParamEnabled(duration)
-            || currentModelHelper.curArch != 'api_cloud_audio' || APIBackendsConfig.capabilityFor(name)?.family != 'audio.fal_sfx') {
+        let param = gen_param_types.find(p => p.id == control);
+        if (!event.isTrusted || button.disabled || !param || !isParamEnabled(param)
+            || currentModelHelper.curArch != 'api_cloud_audio' || APIBackendsConfig.capabilityFor(name)?.family != family) {
             return;
         }
-        let seconds = Number(document.getElementById('input_falsoundseconds').value);
-        if (!Number.isFinite(seconds) || seconds < 0.5 || seconds > 30) {
-            showError(translate('Choose a sound duration between 0.5 and 30 seconds.'));
+        let request = read(document.getElementById('input_' + control).value);
+        if (!request) {
             return;
         }
         button.disabled = true;
         try {
-            let notice = translate('Send the prompt to fal for one paid ElevenLabs sound effect? Duration in seconds') + ' ' + seconds;
-            if (!confirm(notice)) {
+            if (!confirm(request.notice)) {
                 return;
             }
             let id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
             mainGenHandler.doGenerate({
-                model: name, images: 1, batchsize: 1, automaticvae: null, falsoundseconds: seconds,
-                falsoundapproval: 'pay-fal:' + Math.floor(Date.now() / 1000) + ':' + id
+                model: name, images: 1, batchsize: 1, automaticvae: null, ...request.values,
+                falsoundapproval: approval + ':' + Math.floor(Date.now() / 1000) + ':' + id
             });
         }
         finally {
             setTimeout(updateButton, 1000);
         }
     };
-    let toggle = document.getElementById('input_group_content_cloudsoundeffects_toggle');
+    let toggle = document.getElementById(group.id + '_toggle');
     let updateButton = () => { button.disabled = !toggle?.checked; };
     toggle?.addEventListener('change', updateButton);
     updateButton();
     group.appendChild(button);
 }
 
-postParamBuildSteps.push(installFalSoundButton);
+postParamBuildSteps.push(() => {
+    installFalSoundButton('cloudsoundeffects', 'audio.fal_sfx', 'falsoundseconds', 'Generate paid sound once', 'pay-fal', value => {
+        let seconds = Number(value);
+        if (!Number.isFinite(seconds) || seconds < 0.5 || seconds > 30) {
+            showError(translate('Choose a sound duration between 0.5 and 30 seconds.'));
+            return;
+        }
+        return {
+            values: { falsoundseconds: seconds },
+            notice: translate('Send the prompt to fal for one paid ElevenLabs sound effect? Duration in seconds') + ' ' + seconds
+        };
+    });
+    installFalSoundButton('cloudspeech', 'audio.fal_speech', 'falspeechvoice', 'Generate paid speech once', 'pay-fal-speech', voice => ({
+        values: { falspeechvoice: voice },
+        notice: translate('Send the prompt to fal for paid ElevenLabs speech? Billed by character. Voice') + ' ' + voice
+    }));
+});
 hideParamCallbacks.push(() => {
     // An invisible parameter still participates in getGenInput unless explicitly excluded.
     for (let param of gen_param_types || []) {

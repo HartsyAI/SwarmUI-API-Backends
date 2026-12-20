@@ -21,7 +21,7 @@ namespace Hartsy.Extensions.APIBackends.Backends;
 
 public class DynamicAPIBackend : APIAbstractBackend
 {
-    internal HttpClient AudioClient = FalSoundEffects.Client;
+    internal HttpClient AudioClient = FalAudio.Client;
 
     static DynamicAPIBackend()
     {
@@ -68,7 +68,7 @@ public class DynamicAPIBackend : APIAbstractBackend
         [ConfigComment("Enable Fal.ai API models (600+ models including FLUX, SD, Recraft, etc.).")]
         public bool EnableFal = false;
 
-        [ConfigComment("Cloud Audio — enable paid fal sound effects. Requires the AudioLab extension and each user's fal key.")]
+        [ConfigComment("Cloud Audio — enable paid fal sound effects and speech. Requires the AudioLab extension and each user's fal key.")]
         public bool EnableFalAudio = false;
 
         [ConfigComment("Custom Base URL (optional). Overrides the default base URL for the selected provider during generation.")]
@@ -405,7 +405,7 @@ public class DynamicAPIBackend : APIAbstractBackend
             }
             if (audio)
             {
-                SupportedFeatureSet.Add(FalSoundEffects.Feature);
+                SupportedFeatureSet.UnionWith(ModelCapabilities.FlagsFor(definition));
             }
             T2IModel model = kvp.Value;
             Logs.Debug($"[DynamicAPIBackend] Processing model: {name}");
@@ -522,10 +522,10 @@ public class DynamicAPIBackend : APIAbstractBackend
                 ["total_steps"] = 1
             }
         });
-        if (FalSoundEffects.IsSelected(user_input))
+        if (FalAudio.IsSelected(user_input))
         {
             string key = Authorize(user_input).Key;
-            takeOutput(await FalSoundEffects.Generate(user_input, key, AudioClient));
+            takeOutput(await FalAudio.Generate(user_input, key, AudioClient));
             return;
         }
         Image[] results = await Generate(user_input);

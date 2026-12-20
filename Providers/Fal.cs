@@ -48,6 +48,15 @@ public sealed class FalProvider : IProviderSource
             .WithFamily("audio.fal_sfx")
             .WithTags("audio", "sound effects", "paid")
             .WithEndpointOverride("elevenlabs/sound-effects/v3")
+            .Build(),
+        ModelDefinitionBuilder.Create()
+            .WithId("Audio/Speech/eleven-v4")
+            .WithTitle("ElevenLabs Eleven v4 (paid via fal)")
+            .WithDescription("Read up to 1,000 characters with a preset voice. Each request uses your fal credits.")
+            .WithAuthor("ElevenLabs")
+            .WithFamily("audio.fal_speech")
+            .WithTags("audio", "speech", "tts", "paid")
+            .WithEndpointOverride("elevenlabs/tts/eleven-v4")
             .Build()])
         .Build();
 

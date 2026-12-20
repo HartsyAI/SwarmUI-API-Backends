@@ -1170,7 +1170,7 @@ public class SwarmUIAPIBackends : Extension
 
         if (AudioLabLoaded)
         {
-            FalSoundEffects.Register();
+            FalAudio.Register();
         }
         RegisterFeatureFlags();
         Program.Backends.RegisterBackendType<DynamicAPIBackend>("dynamic_api_backend", "3rd Party Paid API Backends", "Generate images using various API services (OpenAI, Ideogram, Black Forest Labs, Grok, Google, Fal.ai)", true);

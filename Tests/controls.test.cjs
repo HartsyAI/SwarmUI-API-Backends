@@ -82,3 +82,34 @@ test('only a confirmed button click can authorize a single sound', async t => {
         assert.deepEqual(result, [true, null]);
     }
 });
+
+test('speech requires the matching model and confirms the selected preset voice', async t => {
+    let page = await fixture(t);
+    await page.evaluate(() => {
+        window.translate = s => s;
+        window.calls = [];
+        window.mainGenHandler = {doGenerate: args => calls.push(args)};
+        window.isParamEnabled = () => true;
+        document.body.innerHTML = '<div id="input_group_content_cloudspeech"><select id="input_falspeechvoice"><option>Aria</option></select>' +
+            '<input type="checkbox" checked id="input_group_content_cloudspeech_toggle"></div>';
+        gen_param_types.push({id:'falspeechvoice'});
+        currentModelHelper = {curModel:'other', curArch:'api_cloud_audio'};
+        APIBackendsConfig.capabilities = { speech: {family:'audio.fal_speech', flags:['api_fal_speech']} };
+        postParamBuildSteps[0]();
+    });
+    let button = page.getByText('Generate paid speech once');
+    await button.click();
+    await page.evaluate(() => currentModelHelper.curModel = 'speech');
+    page.once('dialog', d => d.dismiss());
+    await button.click();
+    assert.equal(await page.evaluate(() => calls.length), 0);
+    let notice;
+    page.once('dialog', d => { notice = d.message(); return d.accept(); });
+    await button.click();
+    assert.match(notice, /Aria/);
+    let calls = await page.evaluate(() => window.calls);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].falspeechvoice, 'Aria');
+    assert.equal(calls[0].falsoundseconds, undefined);
+    assert.match(calls[0].falsoundapproval, /^pay-fal-speech:[0-9]+:[a-f0-9]{32}$/);
+});
