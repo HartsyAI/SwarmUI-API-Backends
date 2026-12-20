@@ -113,3 +113,36 @@ test('speech requires the matching model and confirms the selected preset voice'
     assert.equal(calls[0].falsoundseconds, undefined);
     assert.match(calls[0].falsoundapproval, /^pay-fal-speech:[0-9]+:[a-f0-9]{32}$/);
 });
+
+test('music confirms rounded billing and submits one short instrumental', async t => {
+    let page = await fixture(t);
+    await page.evaluate(() => {
+        window.translate = s => s;
+        window.calls = [];
+        window.mainGenHandler = {doGenerate: args => calls.push(args)};
+        window.isParamEnabled = () => true;
+        window.showError = msg => window.error = msg;
+        document.body.innerHTML = '<div id="input_group_content_cloudmusic"><input id="input_falmusicseconds" value="3.5">' +
+            '<input type="checkbox" checked id="input_falinstrumental"><input type="checkbox" checked id="input_group_content_cloudmusic_toggle"></div>';
+        gen_param_types.push({id:'falmusicseconds'}, {id:'falinstrumental'});
+        currentModelHelper = {curModel:'music', curArch:'api_cloud_audio'};
+        APIBackendsConfig.capabilities = { music: {family:'audio.fal_music', flags:['api_fal_music']} };
+        postParamBuildSteps[0]();
+    });
+    let button = page.getByText('Generate paid music once');
+    await button.click();
+    assert.match(await page.evaluate(() => window.error), /whole number/);
+    await page.locator('#input_falmusicseconds').fill('15');
+    page.once('dialog', d => d.dismiss());
+    await button.click();
+    assert.equal(await page.evaluate(() => calls.length), 0);
+    let notice;
+    page.once('dialog', d => { notice = d.message(); return d.accept(); });
+    await button.click();
+    assert.match(notice, /rounds up to a whole minute.*15/);
+    let calls = await page.evaluate(() => window.calls);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].falmusicseconds, 15);
+    assert.equal(calls[0].falinstrumental, true);
+    assert.match(calls[0].falsoundapproval, /^pay-fal-music:[0-9]+:[a-f0-9]{32}$/);
+});

@@ -956,6 +956,12 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
             r["text"] = i.Get(T2IParamTypes.Prompt);
             r["voice"] = i.Get(FalAudio.Voice);
         },
+        ["audio.fal_music"] = (i, r, m) =>
+        {
+            r["prompt"] = i.Get(T2IParamTypes.Prompt);
+            r["music_length_ms"] = i.Get(FalAudio.MusicSeconds) * 1000;
+            r["force_instrumental"] = i.Get(FalAudio.Instrumental, false);
+        },
         ["image.standard"] = (i, r, m) => BuildStandardImageParams(i, r),
         ["image.flux2"] = (i, r, m) => BuildFlux2ImageParams(i, r),
         ["image.flux2_edit"] = (i, r, m) => BuildFlux2EditParams(i, r, sampling: false, batch: false, expansion: false),

@@ -147,13 +147,14 @@ With [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) installed 
    | --- | --- | --- |
    | [Sound Effects/elevenlabs-v3](https://fal.ai/models/elevenlabs/sound-effects/v3) | Cloud Sound Effects | Description up to 450 characters and duration from 0.5 to 30 seconds |
    | [Speech/eleven-v4](https://fal.ai/models/elevenlabs/tts/eleven-v4) | Cloud Speech | Text up to 1,000 characters and a preset voice. Billed by character. |
+   | [Music/elevenlabs-v2](https://fal.ai/models/elevenlabs/music/v2) | Cloud Music | Prompt up to 1,000 characters, duration of 3 to 60 whole seconds and optional instrumental mode. Billing rounds up to a whole minute, even for short clips. |
 
 3. Review and confirm one charge. The extension sends the resolved prompt and selected settings with a fixed MP3 output format. No microphone, reference files or custom voice IDs are uploaded. Check the model links for current pricing and terms.
 4. Play the result in Generate or History. **Send to AudioLab** uses the existing handoff. Compressed imports need the DAW's optional audio decoder.
 
 Each confirmation authorizes one paid call. Previews, Generate Forever, presets and the normal Generate button do not authorize paid audio. An interruption or timeout may still incur charges. Check fal history before retrying. The extension never automatically resubmits a failed call.
 
-For direct Generate API clients, send a single saved result with explicit `falsoundapproval` set to `<prefix>:<UTC Unix seconds>:<32 random hex digits>`. For effects use `pay-fal` with `falsoundseconds`. For speech use `pay-fal-speech` with `falspeechvoice` (for example, `Rachel`). Use a fresh value for each intended charge. The server rejects stale values and deduplicates repeated submissions per user in memory for the approval window (five minutes, with one minute of forward clock skew). Use a synchronized clock. This is separate from session authentication and permissions.
+For direct Generate API clients, send a single saved result with explicit `falsoundapproval` set to `<prefix>:<UTC Unix seconds>:<32 random hex digits>`. For effects use `pay-fal` with `falsoundseconds`. For speech use `pay-fal-speech` with `falspeechvoice` (for example, `Rachel`). For music use `pay-fal-music` with `falmusicseconds` and optional `falinstrumental` (defaults to false). Use a fresh value for each intended charge. The server rejects stale values and deduplicates repeated submissions per user in memory for the approval window (five minutes, with one minute of forward clock skew). Use a synchronized clock. This is separate from session authentication and permissions.
 
 ## Configuration
 ----------------
