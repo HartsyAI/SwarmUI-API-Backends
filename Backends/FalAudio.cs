@@ -11,10 +11,15 @@ using SwarmUI.Utils;
 
 namespace Hartsy.Extensions.APIBackends.Backends;
 
-/// <summary>One explicitly confirmed fal sound effect through Swarm's normal Generate path.</summary>
-internal static class FalSoundEffects
+/// <summary>One explicitly confirmed fal audio request through Swarm's normal Generate path.</summary>
+internal static class FalAudio
 {
-    internal const string Feature = "api_fal_sfx";
+    internal const string EffectsFeature = "api_fal_sfx";
+    internal const string SpeechFeature = "api_fal_speech";
+    private static readonly string[] Voices = ["Rachel", "Aria", "Roger", "Sarah", "Laura", "Charlie", "George",
+        "Callum", "River", "Liam", "Charlotte", "Alice", "Matilda", "Will", "Jessica", "Eric", "Chris", "Brian",
+        "Daniel", "Lily", "Bill", "Adam"];
+    internal static T2IRegisteredParam<string> Voice;
     internal static T2IRegisteredParam<double> Duration;
     internal static T2IRegisteredParam<string> Approval;
 
@@ -31,21 +36,23 @@ internal static class FalSoundEffects
     {
         T2IParamGroup group = new("Cloud Sound Effects", Toggles: true, Open: true, OrderPriority: -20);
         Duration = T2IParamTypes.Register<double>(new("Fal Sound Seconds", "", "3", Min: 0.5, Max: 30, Step: 0.5,
-            Group: group, FeatureFlag: Feature, DoNotPreview: true, ViewType: ParamViewType.SLIDER));
+            Group: group, FeatureFlag: EffectsFeature, DoNotPreview: true, ViewType: ParamViewType.SLIDER));
+        Voice = T2IParamTypes.Register<string>(new("Fal Speech Voice", "ElevenLabs preset voice.", Voices[0],
+            GetValues: _ => [.. Voices], Group: new("Cloud Speech", Toggles: true, Open: true, OrderPriority: -20),
+            FeatureFlag: SpeechFeature, DoNotPreview: true));
         Approval = T2IParamTypes.Register<string>(new("Fal Sound Approval", "", "", VisibleNormally: false,
-            FeatureFlag: Feature, HideFromMetadata: true, ExtraHidden: true, DoNotSave: true, Nonreusable: true,
+            HideFromMetadata: true, ExtraHidden: true, DoNotSave: true, Nonreusable: true,
             DoNotPreview: true, IgnoreIf: "", Permission: APIBackendsPermissions.PermUseCloudAudio));
         T2IEngine.PreGenerateEvent += request =>
         {
             T2IParamInput input = request.UserInput;
             if (IsSelected(input))
             {
-                Validate(input);
-                input.RequiredFlags.Add(Feature);
+                input.RequiredFlags.UnionWith(ModelCapabilities.FlagsFor(Validate(input)));
             }
             else if (input.TryGet(Approval, out _))
             {
-                throw new SwarmUserErrorException("The selected model changed. Select the fal sound effect again.");
+                throw new SwarmUserErrorException("The selected model changed. Select the fal audio model again.");
             }
         };
     }
@@ -54,35 +61,54 @@ internal static class FalSoundEffects
         APIProviderRegistry.TryGetModel(input.Get(T2IParamTypes.Model)?.Name, out ModelDefinition model)
         && model.Modality == ModelModality.Audio;
 
-    private static void Validate(T2IParamInput input)
+    private static ModelDefinition Validate(T2IParamInput input)
     {
         if (!SwarmUIAPIBackends.AudioLabAvailable || Approval is null || !input.TryGet(Approval, out string id)
-            || string.IsNullOrEmpty(id) || !input.TryGet(Duration, out double seconds))
+            || string.IsNullOrEmpty(id) || !APIProviderRegistry.TryGetModel(input.Get(T2IParamTypes.Model)?.Name, out ModelDefinition model))
         {
-            throw new SwarmUserErrorException("Enable Cloud Sound Effects and choose Generate paid sound once.");
+            throw new SwarmUserErrorException("Enable the cloud audio controls and confirm one paid generation.");
         }
         if (input.Get(T2IParamTypes.Images, 1) != 1 || input.Get(T2IParamTypes.BatchSize, 1) != 1
             || input.Get(T2IParamTypes.DoNotSave, false))
         {
-            throw new SwarmUserErrorException("Paid sound effects require a single saved result. Previews and batches are disabled.");
+            throw new SwarmUserErrorException("Paid audio requires a single saved result. Previews and batches are disabled.");
         }
         string text = input.Get(T2IParamTypes.Prompt, "");
-        if (!double.IsFinite(seconds) || seconds is < 0.5 or > 30 || string.IsNullOrWhiteSpace(text)
-            || text.EnumerateRunes().Count() > 450)
+        if (string.IsNullOrWhiteSpace(text))
         {
-            throw new SwarmUserErrorException("Enter a description of up to 450 characters and a duration of 0.5 to 30 seconds.");
+            throw new SwarmUserErrorException("Enter a prompt for the selected audio model.");
         }
+        int length = text.EnumerateRunes().Count();
+        switch (model.Family)
+        {
+            case "audio.fal_sfx":
+                if (!input.TryGet(Duration, out double seconds) || !double.IsFinite(seconds) || seconds is < 0.5 or > 30
+                    || length > 450 || input.TryGet(Voice, out _))
+                {
+                    throw new SwarmUserErrorException("Enter up to 450 characters and a duration of 0.5 to 30 seconds.");
+                }
+                break;
+            case "audio.fal_speech":
+                if (!input.TryGet(Voice, out string voice) || !Voices.Contains(voice) || length > 1000 || input.TryGet(Duration, out _))
+                {
+                    throw new SwarmUserErrorException("Select a preset speech voice and enter up to 1,000 characters.");
+                }
+                break;
+            default:
+                throw new SwarmUserErrorException("Unsupported audio model.");
+        }
+        return model;
     }
 
     /// <summary>Deduplicate retries across backend instances. An approval never comes from a saved control.</summary>
-    private static void Consume(T2IParamInput input)
+    private static void Consume(T2IParamInput input, string family)
     {
         string[] parts = input.Get(Approval).Split(':');
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (parts.Length != 3 || parts[0] != "pay-fal" || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long issued)
+        if (parts.Length != 3 || parts[0] != family || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long issued)
             || issued < now - 300 || issued > now + 60 || !Guid.TryParseExact(parts[2], "N", out Guid id))
         {
-            throw new SwarmUserErrorException("Invalid or expired sound approval. Check your clock and confirm again.");
+            throw new SwarmUserErrorException("Invalid or expired audio approval. Check your clock and confirm again.");
         }
         lock (Used)
         {
@@ -92,20 +118,16 @@ internal static class FalSoundEffects
             }
             if (!Used.TryAdd((input.SourceSession.User.UserID, id), issued + 300))
             {
-                throw new SwarmUserErrorException("This paid sound request was already submitted.");
+                throw new SwarmUserErrorException("This paid audio request was already submitted.");
             }
         }
     }
 
     internal static async Task<AudioFile> Generate(T2IParamInput input, string key, HttpClient client)
     {
-        Validate(input);
+        ModelDefinition model = Validate(input);
         RequestConfig config = APIProviderRegistry.Instance.Providers["fal_api"].RequestConfig;
-        if (!APIProviderRegistry.TryGetModel(input.Get(T2IParamTypes.Model).Name, out ModelDefinition model)
-            || model.Family != "audio.fal_sfx")
-        {
-            throw new SwarmUserErrorException("Unsupported sound model.");
-        }
+        bool speech = model.Family == "audio.fal_speech";
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(input.InterruptToken, Program.GlobalProgramCancel);
         deadline.CancelAfter(TimeSpan.FromSeconds(90));
         CancellationToken token = deadline.Token;
@@ -115,7 +137,7 @@ internal static class FalSoundEffects
         };
         DynamicAPIBackend.AddAuthHeader(request, "fal_api", key);
         token.ThrowIfCancellationRequested();
-        Consume(input);
+        Consume(input, speech ? "pay-fal-speech" : "pay-fal");
         try
         {
             byte[] json = await Read(client, request, 64 * 1024, token);
@@ -127,11 +149,11 @@ internal static class FalSoundEffects
                 throw new SwarmUserErrorException("fal returned an invalid audio location.");
             }
             using HttpRequestMessage download = new(HttpMethod.Get, media);
-            byte[] bytes = await Read(client, download, 2 * 1024 * 1024, token);
+            byte[] bytes = await Read(client, download, (speech ? 4 : 2) * 1024 * 1024, token);
             using MemoryStream stream = new(bytes, writable: false);
             ATL.Track track = new(stream);
             if (track.AudioFormat.ID != ATL.AudioData.AudioDataIOFactory.CID_MPEG || track.SampleRate != 44100
-                || !double.IsFinite(track.DurationMs) || track.DurationMs is <= 0 or > 32000)
+                || !double.IsFinite(track.DurationMs) || track.DurationMs <= 0 || track.DurationMs > (speech ? 180000 : 32000))
             {
                 throw new SwarmUserErrorException("fal returned invalid MP3 audio.");
             }
@@ -149,7 +171,7 @@ internal static class FalSoundEffects
         catch (Exception)
         {
             // Do not expose the prompt, signed media URL, provider body or credentials in host logs.
-            throw new SwarmUserErrorException("fal sound generation timed out or returned invalid audio. Check fal history before retrying.");
+            throw new SwarmUserErrorException("fal audio generation timed out or returned invalid audio. Check fal history before retrying.");
         }
     }
 
@@ -158,7 +180,7 @@ internal static class FalSoundEffects
         using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         if (!response.IsSuccessStatusCode)
         {
-            throw new SwarmUserErrorException($"fal sound request failed (HTTP {(int)response.StatusCode}). Check fal history before retrying.");
+            throw new SwarmUserErrorException($"fal audio request failed (HTTP {(int)response.StatusCode}). Check fal history before retrying.");
         }
         if (response.Content.Headers.ContentLength > limit)
         {

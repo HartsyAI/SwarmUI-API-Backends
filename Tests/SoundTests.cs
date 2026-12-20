@@ -14,9 +14,12 @@ public sealed partial class BackendTests
 {
     private const string Sound = "API Models/Fal/Audio/Sound Effects/elevenlabs-v3";
 
+    private const string Speech = "API Models/Fal/Audio/Speech/eleven-v4";
+
     private sealed class OfflineFal : HttpMessageHandler
     {
         internal readonly List<HttpMethod> Calls = [];
+        internal string Endpoint = "elevenlabs/sound-effects/v3";
         internal JObject Body;
         internal HttpStatusCode Status = HttpStatusCode.OK;
         internal string Location = "https://v3.fal.media/files/example.mp3";
@@ -46,7 +49,7 @@ public sealed partial class BackendTests
             }
             if (request.Method == HttpMethod.Post)
             {
-                Assert.Equal("https://fal.run/elevenlabs/sound-effects/v3", request.RequestUri.AbsoluteUri);
+                Assert.Equal("https://fal.run/" + Endpoint, request.RequestUri.AbsoluteUri);
                 Assert.Equal("Key dummy", request.Headers.GetValues("Authorization").Single());
                 Body = JObject.Parse(await request.Content.ReadAsStringAsync(token));
                 return new(Status) { Content = new StringContent(new JObject { ["audio"] = new JObject { ["url"] = Location } }.ToString()) };
@@ -84,13 +87,22 @@ public sealed partial class BackendTests
         }
     }
 
-    private static T2IParamInput Approved()
+    private static T2IParamInput Approved(string model = Sound)
     {
-        T2IParamInput input = Request("composer", Sound, "dummy");
+        T2IParamInput input = Request("composer", model, "dummy");
         input.SourceSession.User.CalculatedRole.Data.PermissionFlags.Add("use_api_cloud_audio");
         input.Set(T2IParamTypes.Prompt, "surf breaking");
-        input.Set(FalSoundEffects.Duration, 1d);
-        input.Set(FalSoundEffects.Approval, $"pay-fal:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:{Guid.NewGuid():N}");
+        string approval = "pay-fal";
+        if (model == Speech)
+        {
+            input.Set(FalAudio.Voice, "Aria");
+            approval = "pay-fal-speech";
+        }
+        else
+        {
+            input.Set(FalAudio.Duration, 1d);
+        }
+        input.Set(FalAudio.Approval, $"{approval}:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:{Guid.NewGuid():N}");
         return input;
     }
 
@@ -107,7 +119,8 @@ public sealed partial class BackendTests
         api.Settings.EnableFalAudio = true;
         api.Settings.EnableFal = false;
         await api.Init();
-        Assert.Equal(Sound, Assert.Single(api.Models["Stable-Diffusion"]));
+        Assert.Equal(new[] { Sound, Speech }, api.Models["Stable-Diffusion"].Order());
+        Assert.Contains("api_fal_speech", api.SupportedFeatures);
         Assert.Contains("api_fal_sfx", api.SupportedFeatures);
         Assert.Equal("api_cloud_audio", Program.MainSDModels.Models[Sound].ModelClass.ID);
         Assert.Equal("audio", (string)ModelCapabilities.BuildClientMap(true)["models"][Sound]["modality"]);
@@ -146,20 +159,62 @@ public sealed partial class BackendTests
     }
 
     [Fact]
+    public async Task SpeechOnlySendsTextVoiceAndOutputFormat()
+    {
+        await using Pilot pilot = new();
+        await pilot.Api.Init();
+        pilot.Handler.Endpoint = "elevenlabs/tts/eleven-v4";
+        T2IParamInput input = Approved(Speech);
+        T2IEngine.PreGenerateEvent(new(input));
+        Assert.Contains("api_fal_speech", input.RequiredFlags);
+        Assert.DoesNotContain("api_fal_sfx", input.RequiredFlags);
+        List<object> output = [];
+        await pilot.Api.GenerateLive(input, "0", output.Add);
+        Assert.Equal(pilot.Handler.Media, Assert.Single(output.OfType<AudioFile>()).RawData);
+        Assert.Equal(new[] { "output_format", "text", "voice" }, pilot.Handler.Body.Properties().Select(p => p.Name).Order());
+        Assert.Equal("Aria", (string)pilot.Handler.Body["voice"]);
+        Assert.Equal("surf breaking", (string)pilot.Handler.Body["text"]);
+        Assert.Equal("mp3_44100_128", (string)pilot.Handler.Body["output_format"]);
+        await Assert.ThrowsAsync<SwarmUserErrorException>(() => pilot.Api.GenerateLive(input.Clone(), "1", output.Add));
+        Assert.Equal(new[] { HttpMethod.Post, HttpMethod.Get }, pilot.Handler.Calls);
+    }
+
+    [Fact]
+    public async Task SpeechRequiresPresetVoiceShortTextAndItsOwnApproval()
+    {
+        await using Pilot pilot = new();
+        await pilot.Api.Init();
+        foreach (Action<T2IParamInput> change in new Action<T2IParamInput>[] {
+            i => i.Remove(FalAudio.Voice.Type),
+            i => i.Set(FalAudio.Voice, "custom-voice-id"),
+            i => i.Set(T2IParamTypes.Prompt, " "),
+            i => i.Set(T2IParamTypes.Prompt, new string('a', 1001)),
+            i => i.Set(FalAudio.Duration, 1d),
+            i => i.Set(FalAudio.Approval, Approved().Get(FalAudio.Approval))
+        })
+        {
+            T2IParamInput input = Approved(Speech);
+            change(input);
+            await Assert.ThrowsAsync<SwarmUserErrorException>(() => pilot.Api.GenerateLive(input, "0", _ => {}));
+        }
+        Assert.Empty(pilot.Handler.Calls);
+    }
+
+    [Fact]
     public async Task RejectedRequestsNeverSend()
     {
         await using Pilot pilot = new();
         await pilot.Api.Init();
         foreach (Action<T2IParamInput> change in new Action<T2IParamInput>[] {
-            i => i.Remove(FalSoundEffects.Approval.Type),
-            i => i.Set(FalSoundEffects.Approval, $"pay-fal:1:{Guid.NewGuid():N}"),
+            i => i.Remove(FalAudio.Approval.Type),
+            i => i.Set(FalAudio.Approval, $"pay-fal:1:{Guid.NewGuid():N}"),
             i => i.Set(T2IParamTypes.Prompt, new string('a',451)),
             i => i.Set(T2IParamTypes.Images, 2),
             i => i.Set(T2IParamTypes.BatchSize, 2),
             i => i.Set(T2IParamTypes.DoNotSave, true),
-            i => i.Set(FalSoundEffects.Duration, double.NaN),
-            i => i.Set(FalSoundEffects.Duration, 31d),
-            i => i.Set(FalSoundEffects.Duration, 0.1d),
+            i => i.Set(FalAudio.Duration, double.NaN),
+            i => i.Set(FalAudio.Duration, 31d),
+            i => i.Set(FalAudio.Duration, 0.1d),
             i => i.SourceSession.User.CalculatedRole.Data.PermissionFlags.Remove("use_fal_api"),
             i => i.SourceSession.User.CalculatedRole.Data.PermissionFlags.Remove("use_api_cloud_audio"),
             i => i.SourceSession.User.DeleteGenericData("fal_api", "key")
@@ -232,7 +287,7 @@ public sealed partial class BackendTests
         input.InterruptToken = new CancellationToken(canceled: true);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pilot.Api.GenerateLive(input, "0", _ => {}));
         input = Approved();
-        input.Remove(FalSoundEffects.Approval.Type);
+        input.Remove(FalAudio.Approval.Type);
         Assert.Throws<SwarmUserErrorException>(() => T2IEngine.PreGenerateEvent(new(input)));
         Assert.Empty(pilot.Handler.Calls);
     }

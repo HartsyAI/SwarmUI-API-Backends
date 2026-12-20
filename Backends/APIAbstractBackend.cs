@@ -99,9 +99,9 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         try
         {
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Starting generation with model: {CurrentModelName}");
-            if (FalSoundEffects.IsSelected(input))
+            if (FalAudio.IsSelected(input))
             {
-                throw new SwarmUserErrorException("Sound effects require the audio output path.");
+                throw new SwarmUserErrorException("Paid audio models require the audio output path.");
             }
             (RequestConfig config, string apiKey) = Authorize(input);
             string baseUrl = GetBaseUrl(input, config.BaseUrl);

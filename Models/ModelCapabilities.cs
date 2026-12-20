@@ -10,7 +10,8 @@ public static class ModelCapabilities
 {
     private static readonly Dictionary<string, string[]> FamilyFlags = new()
     {
-        ["audio.fal_sfx"] = [Backends.FalSoundEffects.Feature],
+        ["audio.fal_sfx"] = [Backends.FalAudio.EffectsFeature],
+        ["audio.fal_speech"] = [Backends.FalAudio.SpeechFeature],
         ["image.standard"] = ["fal_img_size", "fal_img_common", "fal_t2i_params"],
         // FLUX.2 takes size plus safety only - no batch, steps, guidance or negative prompt.
         ["image.flux2"] = ["fal_img_size", "fal_img_common", "fal_flux2_params"],
