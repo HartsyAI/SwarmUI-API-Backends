@@ -1,6 +1,8 @@
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using SwarmUI.Accounts;
+using SwarmUI.Core;
+using Hartsy.Extensions.APIBackends.Backends;
 using SwarmUI.WebAPI;
 using Hartsy.Extensions.APIBackends.Models;
 
@@ -17,6 +19,7 @@ public static class APIBackendsAPI
 
     public static async Task<JObject> APIBackendsListModelCapabilities(Session session)
     {
-        return await Task.FromResult(ModelCapabilities.BuildClientMap());
+        bool includeAudio = Program.Backends.RunningBackendsOfType<DynamicAPIBackend>().Any(backend => backend.FalAudioEnabled);
+        return await Task.FromResult(ModelCapabilities.BuildClientMap(includeAudio));
     }
 }

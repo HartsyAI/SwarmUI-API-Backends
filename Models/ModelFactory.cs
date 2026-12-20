@@ -15,7 +15,9 @@ public static class ModelFactory
     {
         string fullName = model.GetFullName(provider.ModelPrefix);
         string previewImage = LoadPreviewImage(model.PreviewImagePath);
-        T2IModelClass modelClass = GetOrCreateModelClass(provider.ModelClassId, provider.ModelClassName);
+        T2IModelClass modelClass = model.Modality == ModelModality.Audio
+            ? GetOrCreateModelClass("api_cloud_audio", "Cloud Audio")
+            : GetOrCreateModelClass(provider.ModelClassId, provider.ModelClassName);
         List<string> allTags = [provider.Id, provider.Name.ToLowerInvariant(), .. model.Tags];
         if (!string.IsNullOrEmpty(model.FeatureFlag))
         {
@@ -42,7 +44,7 @@ public static class ModelFactory
                 License = model.License,
                 UsageHint = string.IsNullOrEmpty(model.UsageHint) ? $"API-based generation via {provider.Name}" : model.UsageHint,
                 Date = model.Date,
-                ModelClassType = provider.ModelClassId,
+                ModelClassType = modelClass.ID,
                 Tags = [.. allTags],
                 TimeCreated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 TimeModified = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()

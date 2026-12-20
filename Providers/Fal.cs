@@ -40,6 +40,15 @@ public sealed class FalProvider : IProviderSource
         .AddModels(AdditionalVideoModels)
         .AddModels(AdditionalReferenceAndImageModels)
         .AddModels(UtilityModels)
+        .AddModels([ModelDefinitionBuilder.Create()
+            .WithId("Audio/Sound Effects/elevenlabs-v3")
+            .WithTitle("ElevenLabs Sound Effects v3 (paid via fal)")
+            .WithDescription("Generate an MP3 from a sound description. Each request uses your fal credits.")
+            .WithAuthor("ElevenLabs")
+            .WithFamily("audio.fal_sfx")
+            .WithTags("audio", "sound effects", "paid")
+            .WithEndpointOverride("elevenlabs/sound-effects/v3")
+            .Build()])
         .Build();
 
     #region FLUX (Black Forest Labs)

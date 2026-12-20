@@ -8,6 +8,7 @@ using SwarmUI.Backends;
 using SwarmUI.Text2Image;
 using SwarmUI.Utils;
 using Hartsy.Extensions.APIBackends.Models;
+using Hartsy.Extensions.APIBackends.Backends;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
@@ -945,6 +946,12 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
 
     private static readonly Dictionary<string, FamilyBuilder> Families = new()
     {
+        ["audio.fal_sfx"] = (i, r, m) =>
+        {
+            r["text"] = i.Get(T2IParamTypes.Prompt);
+            r["duration_seconds"] = i.Get(FalSoundEffects.Duration);
+            r["output_format"] = "mp3_44100_128";
+        },
         ["image.standard"] = (i, r, m) => BuildStandardImageParams(i, r),
         ["image.flux2"] = (i, r, m) => BuildFlux2ImageParams(i, r),
         ["image.flux2_edit"] = (i, r, m) => BuildFlux2EditParams(i, r, sampling: false, batch: false, expansion: false),
@@ -1043,6 +1050,11 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
             throw new Exception($"Fal model '{model.Id}' declares unknown param family '{model.Family}'");
         }
         JObject request = [];
+        if (model.Modality == ModelModality.Audio)
+        {
+            buildFamily(input, request, model);
+            return request;
+        }
         if (model.Modality != ModelModality.Utility)
         {
             request["prompt"] = input.Get(T2IParamTypes.Prompt);

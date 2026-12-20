@@ -19,6 +19,7 @@ const APIBackendsConfig = {
     },
 
     providers: {
+        api_cloud_audio: ['api_fal_sfx'],
         openai_api: ['gpt-image-2_params', 'gpt_image_params', 'openai_image_size'],
         ideogram_api: ['ideogram_v1_params', 'ideogram_v2_params', 'ideogram_v3_params', 'ideogram_v4_params', 'ideogram_v46_params', 'ideogram_copyright', 'ideogram_aspect', 'ideogram_style'],
         bfl_api: ['flux_ultra_params', 'flux_pro_params', 'flux_dev_params', 'flux_kontext_pro_params', 'flux_kontext_max_params', 'flux_2_max_params', 'flux_2_pro_params', 'flux_2_flex_params', 'flux_2_klein_params', 'bfl_prompt_enhance', 'bfl_flux3_params'],
@@ -155,6 +156,9 @@ const APIBackendsConfig = {
         const cap = this.capabilityFor(modelName);
         if (cap && cap.flags) {
             return cap.flags;
+        }
+        if (curArch == 'api_cloud_audio') {
+            return [];
         }
         if (curArch === 'fal_api') return this.getFalModelFlags(modelName);
         if (curArch === 'bfl_api') return this.getBflModelFlags(modelName);
@@ -344,10 +348,12 @@ featureSetChangers.push(() => {
     const curArch = currentModelHelper.curArch;
     const modelName = currentModelHelper.curModel || '';
     const isApiModel = APIBackendsConfig.providerIds.includes(curArch);
+    let sound = curArch == 'api_cloud_audio';
+    document.documentElement.classList.toggle('api-sound-selected', sound);
 
     for (let param of gen_param_types) {
-        if (APIBackendsConfig.coreParamsToHide.includes(param.id)) {
-            if (isApiModel) {
+        if (APIBackendsConfig.coreParamsToHide.includes(param.id) || param.id == 'images') {
+            if (isApiModel && (param.id != 'images' || sound)) {
                 if (!param.hasOwnProperty('original_feature_flag_api')) {
                     param.original_feature_flag_api = param.feature_flag;
                 }
@@ -401,12 +407,88 @@ featureSetChangers.push(() => {
         ...otherProviderIds,
         ...inactiveModelFlags
     ];
-    const addFlags = ['prompt', 'images', curArch, ...activeModelFlags];
+    const addFlags = ['prompt', curArch, ...activeModelFlags];
+    if (curArch == 'api_cloud_audio') {
+        removeFlags.push('images');
+    }
+    else {
+        addFlags.push('images');
+    }
     return [addFlags, removeFlags];
+});
+
+// Keep the authorization out of form state. Only a deliberate click adds it to this one Generate call.
+function installFalSoundButton() {
+    let group = document.getElementById('input_group_content_cloudsoundeffects');
+    if (!group || group.querySelector('.api-paid-sound')) {
+        return;
+    }
+    let button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'basic-button api-paid-sound';
+    button.innerText = translate('Generate paid sound once');
+    button.onclick = event => {
+        let name = currentModelHelper.curModel;
+        let duration = gen_param_types.find(param => param.id == 'falsoundseconds');
+        if (!event.isTrusted || button.disabled || !duration || !isParamEnabled(duration)
+            || currentModelHelper.curArch != 'api_cloud_audio' || APIBackendsConfig.capabilityFor(name)?.family != 'audio.fal_sfx') {
+            return;
+        }
+        let seconds = Number(document.getElementById('input_falsoundseconds').value);
+        if (!Number.isFinite(seconds) || seconds < 0.5 || seconds > 30) {
+            showError(translate('Choose a sound duration between 0.5 and 30 seconds.'));
+            return;
+        }
+        button.disabled = true;
+        try {
+            let notice = translate('Send the prompt to fal for one paid ElevenLabs sound effect? Duration in seconds') + ' ' + seconds;
+            if (!confirm(notice)) {
+                return;
+            }
+            let id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+            mainGenHandler.doGenerate({
+                model: name, images: 1, batchsize: 1, automaticvae: null, falsoundseconds: seconds,
+                falsoundapproval: 'pay-fal:' + Math.floor(Date.now() / 1000) + ':' + id
+            });
+        }
+        finally {
+            setTimeout(updateButton, 1000);
+        }
+    };
+    let toggle = document.getElementById('input_group_content_cloudsoundeffects_toggle');
+    let updateButton = () => { button.disabled = !toggle?.checked; };
+    toggle?.addEventListener('change', updateButton);
+    updateButton();
+    group.appendChild(button);
+}
+
+postParamBuildSteps.push(installFalSoundButton);
+hideParamCallbacks.push(() => {
+    // An invisible parameter still participates in getGenInput unless explicitly excluded.
+    for (let param of gen_param_types || []) {
+        if (param.id == 'falsoundapproval' || (currentModelHelper.curArch == 'api_cloud_audio'
+            && param.id == 'negativeprompt')) {
+            param.feature_missing = true;
+        }
+    }
+});
+backendsRevisedCallbacks.push(() => {
+    for (let setting of document.querySelectorAll('#backends_list input[data-name="EnableFalAudio" i]')) {
+        let field = setting.closest('.auto-input');
+        if (field && !field.parentNode.querySelector('.api-audio-heading')) {
+            let heading = document.createElement('strong');
+            heading.className = 'api-audio-heading';
+            heading.innerText = translate('Cloud Audio (paid)');
+            field.before(heading);
+        }
+    }
 });
 
 if (typeof addModelChangeCallback === 'function') {
     addModelChangeCallback(() => {
+        if (currentModelHelper.curArch == 'api_cloud_audio' && !APIBackendsConfig.capabilityFor(currentModelHelper.curModel)) {
+            loadAPIBackendCapabilities();
+        }
         console.log(`[api-backends] Model changed to: ${currentModelHelper.curArch} (${currentModelHelper.curModel})`);
         reviseBackendFeatureSet();
         hideUnsupportableParams();
@@ -443,6 +525,10 @@ setTimeout(() => {
 (function() {
     const style = document.createElement('style');
     style.textContent = `
+        /* Core keeps these group headers visible even when every control is unavailable. */
+        .api-sound-selected #auto-group-controlnet, .api-sound-selected #auto-group-advancedvideo {
+            display: none !important;
+        }
         #backends_list .auto-checkbox {
             -webkit-appearance: none;
             appearance: none;
