@@ -3,4 +3,8 @@
     <AssemblyName>SwarmExtensionSwarmUI-API-Backends</AssemblyName>
   </PropertyGroup>
   <Import Project="../../SwarmUI.extension.props" />
+  <ItemGroup>
+    <Compile Remove="Tests/**/*.cs" />
+    <InternalsVisibleTo Include="APIBackends.Tests" />
+  </ItemGroup>
 </Project>

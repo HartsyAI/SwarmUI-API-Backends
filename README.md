@@ -145,7 +145,7 @@ This extension uses two configuration surfaces:
   - Enable/disable providers via toggle switches
   - Optional: set a custom base URL override
 - **User API keys** (Per-user)
-  - Each provider has a dedicated API key entry
+  - Each provider has a dedicated API key entry. Enabling a provider publishes its models without requiring the server owner to set a key. Each request checks the caller's permission and uses only their saved key.
   - Keys are stored in SwarmUI user data (never hardcode keys in code)
 
 ### Providers

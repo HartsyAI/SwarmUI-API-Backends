@@ -66,6 +66,9 @@ public class DynamicAPIBackend : APIAbstractBackend
         [ConfigComment("Enable Fal.ai API models (600+ models including FLUX, SD, Recraft, etc.).")]
         public bool EnableFal = false;
 
+        [ConfigComment("Cloud Audio — enable paid fal sound effects. Requires the AudioLab extension and each user's fal key.")]
+        public bool EnableFalAudio = false;
+
         [ConfigComment("Custom Base URL (optional). Overrides the default base URL for the selected provider during generation.")]
         public string CustomBaseUrl = "";
     }
@@ -96,12 +99,6 @@ public class DynamicAPIBackend : APIAbstractBackend
     }
 
     public DynamicAPISettings Settings => SettingsRaw as DynamicAPISettings;
-
-    protected override APIProviderMetadata ActiveProvider => _currentGenerationProvider;
-
-    private APIProviderMetadata _currentGenerationProvider;
-
-    protected override string CustomBaseUrl => Settings.CustomBaseUrl;
 
     public override IEnumerable<string> SupportedFeatures => SupportedFeatureSet;
 
@@ -170,34 +167,32 @@ public class DynamicAPIBackend : APIAbstractBackend
         return null;
     }
 
-    private void SetCurrentProviderFromModel(T2IParamInput input)
+    /// <summary>Never use the server owner's key or mutable backend load state for another user's job.</summary>
+    internal override (RequestConfig Config, string Key) Authorize(T2IParamInput input)
     {
-        string modelName = input.Get(T2IParamTypes.Model)?.Name;
-        string providerId = GetProviderIdFromModel(modelName);
-        if (providerId is not null && APIProviderRegistry.Instance.Providers.TryGetValue(providerId, out APIProviderMetadata provider))
+        string name = input.Get(T2IParamTypes.Model)?.Name;
+        if (name is null || !RegisteredApiModels.ContainsKey(name))
         {
-            _currentGenerationProvider = provider;
+            throw new SwarmUserErrorException("This API model is not enabled on this backend.");
         }
-        else
+        string providerId = GetProviderIdFromModel(name);
+        User user = input.SourceSession?.User;
+        if (user is null || providerId is null || !_providerToPermission.TryGetValue(providerId, out PermInfo permission)
+            || !user.HasPermission(permission))
         {
-            throw new Exception($"Could not determine provider for model: {modelName}");
+            throw new SwarmUserErrorException("You do not have permission to use this API provider.");
         }
+        string key = user.GetGenericData(providerId, "key")?.Trim();
+        if (string.IsNullOrEmpty(key))
+        {
+            throw new SwarmUserErrorException($"API key not found for {providerId}. Set your key in the User tab.");
+        }
+        return (APIProviderRegistry.Instance.Providers[providerId].RequestConfig, key);
     }
 
-    protected override PermInfo GetRequiredPermission()
+    protected override string GetBaseUrl(T2IParamInput input, string defaultUrl)
     {
-        string providerId = GetProviderIdFromModel(CurrentModelName);
-        if (providerId is not null && _providerToPermission.TryGetValue(providerId, out PermInfo permission))
-        {
-            return permission;
-        }
-        throw new Exception($"Unknown provider for model: {CurrentModelName}");
-    }
-
-    protected override string GetBaseUrl(T2IParamInput input)
-    {
-        SetCurrentProviderFromModel(input);
-        string baseUrl = !string.IsNullOrEmpty(CustomBaseUrl) ? CustomBaseUrl : ActiveProvider.RequestConfig.BaseUrl;
+        string baseUrl = !string.IsNullOrEmpty(Settings.CustomBaseUrl) ? Settings.CustomBaseUrl : defaultUrl;
         string modelName = input.Get(T2IParamTypes.Model).Name;
         string providerId = GetProviderIdFromModel(modelName);
         if (providerId is "bfl_api")
@@ -273,7 +268,7 @@ public class DynamicAPIBackend : APIAbstractBackend
         return baseUrl;
     }
 
-    protected override HttpRequestMessage CreateHttpRequest(string baseUrl, JObject requestBody, T2IParamInput input)
+    protected override HttpRequestMessage CreateHttpRequest(string baseUrl, JObject requestBody, T2IParamInput input, string apiKey)
     {
         HttpRequestMessage request = new(HttpMethod.Post, baseUrl);
         string modelName = input.Get(T2IParamTypes.Model).Name;
@@ -312,20 +307,8 @@ public class DynamicAPIBackend : APIAbstractBackend
         {
             request.Content = new StringContent(requestBody.ToString(), Encoding.UTF8, "application/json");
         }
-        string apiKey = input.SourceSession.User.GetGenericData(providerId, "key")?.Trim();
-        if (string.IsNullOrEmpty(apiKey))
-        {
-            throw new Exception($"API key not found for {providerId}. Please set up your API key in the User tab");
-        }
         AddAuthHeader(request, providerId, apiKey);
         return request;
-    }
-
-    protected override string GetApiKey(T2IParamInput input)
-    {
-        string providerId = GetProviderIdFromModel(CurrentModelName);
-        string apiKey = input.SourceSession.User.GetGenericData(providerId, "key")?.Trim();
-        return apiKey ?? "";
     }
 
     private static void AddAuthHeader(HttpRequestMessage request, string providerId, string apiKey)
@@ -350,28 +333,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
     }
 
-    protected bool ValidateApiKeysForEnabledProviders(List<string> enabledProviders)
-    {
-        User user = Program.Sessions.GetUser(SessionHandler.LocalUserID);
-        List<string> missingKeys = new();
-        foreach (string providerId in enabledProviders)
-        {
-            string apiKey = user.GetGenericData(providerId, "key");
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                missingKeys.Add(providerId);
-            }
-        }
-        if (missingKeys.Count > 0)
-        {
-            string missing = string.Join(", ", missingKeys);
-            Logs.Warning($"[DynamicAPIBackend] Missing API keys for: {missing}. Add them in the User tab.");
-            AddLoadStatus($"Missing API keys for: {missing}. Add them in the User tab.");
-            return false;
-        }
-        return true;
-    }
-
     public override async Task Init()
     {
         Status = BackendStatus.LOADING;
@@ -386,11 +347,6 @@ public class DynamicAPIBackend : APIAbstractBackend
             Logs.Warning("[DynamicAPIBackend] No API providers enabled. Please enable at least one provider and save settings.");
             Status = BackendStatus.DISABLED;
             AddLoadStatus("Please enable at least one API provider checkbox and click Save.");
-            return;
-        }
-        if (!ValidateApiKeysForEnabledProviders(enabledProviders))
-        {
-            Status = BackendStatus.ERRORED;
             return;
         }
         try

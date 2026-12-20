@@ -53,3 +53,5 @@ dkms.conf
 /obj
 /.vs
 /bin
+/Tests/bin/
+/Tests/obj/

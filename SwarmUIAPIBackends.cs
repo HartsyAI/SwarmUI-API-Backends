@@ -18,6 +18,7 @@ public static class APIBackendsPermissions
     public static readonly PermInfo PermUseGrok = Permissions.Register(new("use_grok", "Use Grok API", "Allows using Grok's API for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseGoogleImagen = Permissions.Register(new("use_google_api", "Use Google API", "Allows using Google's Gemini image generation models for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseFal = Permissions.Register(new("use_fal_api", "Use Fal.ai API", "Allows using Fal.ai's 600+ models for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
+    public static readonly PermInfo PermUseCloudAudio = Permissions.Register(new("use_api_cloud_audio", "Use paid cloud audio", "Generate audio with paid providers using your own key.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermViewCapabilities = Permissions.Register(new("view_api_model_capabilities", "View API Model Capabilities", "Allows reading the API model capability map that drives parameter visibility.", PermissionDefault.GUEST, APIBackendsPermGroup));
 }
 
@@ -192,6 +193,23 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> RefImageUrlsParam;
     public static T2IRegisteredParam<string> RefVideoUrlsParam;
     public static T2IRegisteredParam<string> RefAudioUrlsParam;
+
+    /// <summary>Check after all OnInit handlers ran. A loaded extension alone can have failed to initialize.</summary>
+    internal static bool AudioLabAvailable => Program.Extensions.Extensions.Any(extension =>
+        extension.GetType().FullName == "Hartsy.Extensions.AudioLab.AudioLab")
+        && Program.Backends.BackendTypes.ContainsKey("audio-backend")
+        && Program.T2IModelSets.ContainsKey("Audio");
+
+    public override void OnPreLaunch()
+    {
+        // Only offer the switch when a compatible provider family is present.
+        if (!AudioLabAvailable || !APIProviderRegistry.Instance.ModelsByFullName.Values.Any(model => model.Family.StartsWith("audio.", StringComparison.Ordinal)))
+        {
+            Newtonsoft.Json.Linq.JToken settings = Program.Backends.BackendTypes["dynamic_api_backend"].NetDescription["settings"];
+            settings.FirstOrDefault(field => string.Equals((string)field["name"], nameof(DynamicAPIBackend.DynamicAPISettings.EnableFalAudio),
+                StringComparison.OrdinalIgnoreCase))?.Remove();
+        }
+    }
 
     public override void OnPreInit()
     {
