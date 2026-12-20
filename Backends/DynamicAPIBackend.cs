@@ -21,6 +21,8 @@ namespace Hartsy.Extensions.APIBackends.Backends;
 
 public class DynamicAPIBackend : APIAbstractBackend
 {
+    internal HttpClient AudioClient = FalSoundEffects.Client;
+
     static DynamicAPIBackend()
     {
         ModelsAPI.ExtraModelProviders["dynamic_api_backends"] = GetApiModels;
@@ -83,6 +85,9 @@ public class DynamicAPIBackend : APIAbstractBackend
         ["fal_api"] = s => s.EnableFal
     };
 
+    internal bool FalAudioEnabled => IsEnabled && Settings.EnableFalAudio && SwarmUIAPIBackends.AudioLabAvailable
+        && string.IsNullOrWhiteSpace(Settings.CustomBaseUrl);
+
     private List<string> GetEnabledProviderIds()
     {
         List<string> enabled = new();
@@ -90,7 +95,7 @@ public class DynamicAPIBackend : APIAbstractBackend
         {
             string providerId = kvp.Key;
             Func<DynamicAPISettings, bool> isEnabled = kvp.Value;
-            if (isEnabled(Settings))
+            if (isEnabled(Settings) || (providerId == "fal_api" && FalAudioEnabled))
             {
                 enabled.Add(providerId);
             }
@@ -104,7 +109,7 @@ public class DynamicAPIBackend : APIAbstractBackend
 
     public Dictionary<string, Dictionary<string, JObject>> RemoteModels { get; set; } = new Dictionary<string, Dictionary<string, JObject>>();
 
-    private Dictionary<string, T2IModel> RegisteredApiModels { get; set; } = new Dictionary<string, T2IModel>();
+    private readonly ConcurrentDictionary<string, T2IModel> RegisteredApiModels = new();
 
     public DynamicAPIBackend()
     {
@@ -181,6 +186,13 @@ public class DynamicAPIBackend : APIAbstractBackend
             || !user.HasPermission(permission))
         {
             throw new SwarmUserErrorException("You do not have permission to use this API provider.");
+        }
+        if (APIProviderRegistry.TryGetModel(name, out ModelDefinition definition) && definition.Modality == ModelModality.Audio)
+        {
+            if (!FalAudioEnabled || !user.HasPermission(APIBackendsPermissions.PermUseCloudAudio))
+            {
+                throw new SwarmUserErrorException("Paid fal audio requires AudioLab, the official endpoint and cloud audio permission.");
+            }
         }
         string key = user.GetGenericData(providerId, "key")?.Trim();
         if (string.IsNullOrEmpty(key))
@@ -311,7 +323,7 @@ public class DynamicAPIBackend : APIAbstractBackend
         return request;
     }
 
-    private static void AddAuthHeader(HttpRequestMessage request, string providerId, string apiKey)
+    internal static void AddAuthHeader(HttpRequestMessage request, string providerId, string apiKey)
     {
         switch (providerId)
         {
@@ -338,9 +350,11 @@ public class DynamicAPIBackend : APIAbstractBackend
         Status = BackendStatus.LOADING;
         Models = new ConcurrentDictionary<string, List<string>>();
         SupportedFeatureSet.Clear();
-        RegisteredApiModels.Clear();
-        RemoteModels.Clear();
-        Program.ModelRefreshEvent -= ReRegisterModelsAfterRefresh;
+        UnpublishModels();
+        if (Settings.EnableFalAudio && !string.IsNullOrWhiteSpace(Settings.CustomBaseUrl))
+        {
+            AddLoadStatus("Cloud Audio requires a blank Custom Base URL. Other configured providers still use your override.");
+        }
         List<string> enabledProviders = GetEnabledProviderIds();
         if (enabledProviders.Count is 0)
         {
@@ -358,7 +372,10 @@ public class DynamicAPIBackend : APIAbstractBackend
                     Logs.Warning($"[DynamicAPIBackend] Provider '{providerId}' not found in registry, skipping.");
                     continue;
                 }
-                SupportedFeatureSet.Add(providerId);
+                if (ProviderSettingsMap[providerId](Settings))
+                {
+                    SupportedFeatureSet.Add(providerId);
+                }
                 await RegisterModelsForProvider(providerMeta);
                 Logs.Verbose($"[DynamicAPIBackend] Registered models for provider: {providerId}");
             }
@@ -381,6 +398,15 @@ public class DynamicAPIBackend : APIAbstractBackend
         foreach (KeyValuePair<string, T2IModel> kvp in provider.Models)
         {
             string name = kvp.Key;
+            bool audio = APIProviderRegistry.TryGetModel(name, out ModelDefinition definition) && definition.Modality == ModelModality.Audio;
+            if (audio ? !FalAudioEnabled : !ProviderSettingsMap[GetProviderIdFromModel(name)](Settings))
+            {
+                continue;
+            }
+            if (audio)
+            {
+                SupportedFeatureSet.Add(FalSoundEffects.Feature);
+            }
             T2IModel model = kvp.Value;
             Logs.Debug($"[DynamicAPIBackend] Processing model: {name}");
             model.Handler = Program.MainSDModels;
@@ -496,6 +522,12 @@ public class DynamicAPIBackend : APIAbstractBackend
                 ["total_steps"] = 1
             }
         });
+        if (FalSoundEffects.IsSelected(user_input))
+        {
+            string key = Authorize(user_input).Key;
+            takeOutput(await FalSoundEffects.Generate(user_input, key, AudioClient));
+            return;
+        }
         Image[] results = await Generate(user_input);
         string modelName = user_input.Get(T2IParamTypes.Model)?.Name ?? "";
         bool isVideoModel = APIProviderRegistry.TryGetModel(modelName, out ModelDefinition modelDef) && modelDef.Modality == ModelModality.Video;
@@ -517,10 +549,19 @@ public class DynamicAPIBackend : APIAbstractBackend
     public override async Task Shutdown()
     {
         Logs.Verbose($"[APIBackend] {GetType().Name} - Shutting down backend");
+        Status = BackendStatus.DISABLED;
+        UnpublishModels();
+    }
+
+    private void UnpublishModels()
+    {
         Program.ModelRefreshEvent -= ReRegisterModelsAfterRefresh;
         foreach (string modelName in RegisteredApiModels.Keys)
         {
-            if (Program.MainSDModels.Models.ContainsKey(modelName))
+            if (!Program.Backends.RunningBackendsOfType<DynamicAPIBackend>().Any(other =>
+                other != this && other.RegisteredApiModels.ContainsKey(modelName))
+                && Program.MainSDModels.Models.TryGetValue(modelName, out T2IModel registered)
+                && ReferenceEquals(registered, RegisteredApiModels[modelName]))
             {
                 Logs.Verbose($"[APIBackend] Removing API model from global registry: {modelName}");
                 Program.MainSDModels.Models.Remove(modelName, out _);
@@ -528,6 +569,5 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
         RegisteredApiModels.Clear();
         RemoteModels.Clear();
-        Status = BackendStatus.DISABLED;
     }
 }

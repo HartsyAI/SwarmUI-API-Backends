@@ -195,15 +195,16 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> RefAudioUrlsParam;
 
     /// <summary>Check after all OnInit handlers ran. A loaded extension alone can have failed to initialize.</summary>
-    internal static bool AudioLabAvailable => Program.Extensions.Extensions.Any(extension =>
-        extension.GetType().FullName == "Hartsy.Extensions.AudioLab.AudioLab")
+    private static bool AudioLabLoaded => Program.Extensions.Extensions.Any(extension =>
+        extension.GetType().FullName == "Hartsy.Extensions.AudioLab.AudioLab");
+
+    internal static bool AudioLabAvailable => AudioLabLoaded
         && Program.Backends.BackendTypes.ContainsKey("audio-backend")
         && Program.T2IModelSets.ContainsKey("Audio");
 
     public override void OnPreLaunch()
     {
-        // Only offer the switch when a compatible provider family is present.
-        if (!AudioLabAvailable || !APIProviderRegistry.Instance.ModelsByFullName.Values.Any(model => model.Family.StartsWith("audio.", StringComparison.Ordinal)))
+        if (!AudioLabAvailable)
         {
             Newtonsoft.Json.Linq.JToken settings = Program.Backends.BackendTypes["dynamic_api_backend"].NetDescription["settings"];
             settings.FirstOrDefault(field => string.Equals((string)field["name"], nameof(DynamicAPIBackend.DynamicAPISettings.EnableFalAudio),
@@ -1167,6 +1168,10 @@ public class SwarmUIAPIBackends : Extension
 
 
 
+        if (AudioLabLoaded)
+        {
+            FalSoundEffects.Register();
+        }
         RegisterFeatureFlags();
         Program.Backends.RegisterBackendType<DynamicAPIBackend>("dynamic_api_backend", "3rd Party Paid API Backends", "Generate images using various API services (OpenAI, Ideogram, Black Forest Labs, Grok, Google, Fal.ai)", true);
         // All key types must be added to the accepted list first

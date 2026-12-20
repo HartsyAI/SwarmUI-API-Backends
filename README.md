@@ -44,7 +44,7 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
   - Black Forest Labs (FLUX Pro, Ultra, Dev, Kontext Pro/Max, FLUX 2 Pro/Max/Flex/Klein, FLUX 3.1, FLUX 3, FLUX 3 Klein, FLUX 3 Video)
   - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok 2 Image; Grok Imagine Video 1.5, 1.5 Lite, 1.0, plus video Edit and Extend, direct from xAI)
   - Google (Gemini 2.5 Flash Image, Gemini 3.1 Flash Image, Gemini 3.1 Flash Lite Image, Gemini Nano Banana 2.1, Gemini 3 Pro Image)
-  - Fal.ai (203 models -- image, video, and utility -- via a single API key)
+  - Fal.ai (image, video, utility and optional sound effects via a single API key)
 * Provider-specific parameter controls that show/hide automatically per model
 * Video generation support (Seedance 2.0, Veo 3.1, Kling, Grok Video, Hailuo, PixVerse, Wan, and more)
 * Utility models for background removal, image/video upscaling, and face restoration
@@ -135,6 +135,19 @@ If you prefer to install manually:
 4. Enter a prompt and click **Generate**
 
 Video outputs are saved as `.mp4` files. Image outputs follow your normal image format settings.
+
+### Optional Cloud Audio
+
+With [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) installed and loaded, the paid backend also offers **EnableFalAudio**. Leave **CustomBaseUrl** blank. The audio switch is off by default and works independently of fal image and video models. No local audio engine or running DAW is required.
+
+1. Enable the audio switch and save the backend. Give each intended user both **Use Fal.ai API** and **Use paid cloud audio** permissions. Each user supplies their own fal key in User settings.
+2. In Generate, select **API Models/Fal/Audio/Sound Effects/elevenlabs-v3**. Enter up to 450 characters and enable **Cloud Sound Effects**.
+3. Set a duration from 0.5 to 30 seconds. Choose **Generate paid sound once** and confirm. The resolved prompt and duration go to [ElevenLabs Sound Effects v3 via fal](https://fal.ai/models/elevenlabs/sound-effects/v3/api). The model uses a fixed MP3 format. No microphone or reference files are uploaded.
+4. Play the result in Generate or History. **Send to AudioLab** uses the existing handoff. Compressed imports need the DAW's optional audio decoder.
+
+Each confirmation authorizes one paid call. Previews, Generate Forever, presets and the normal Generate button do not authorize paid audio. An interruption or timeout may still incur charges. Check fal history before retrying. The extension never automatically resubmits a failed call.
+
+For direct Generate API clients, send a single saved result with `falsoundseconds` and explicit `falsoundapproval` set to `pay-fal:<UTC Unix seconds>:<32 random hex digits>`. Use a fresh value for each intended charge. The server rejects stale values and deduplicates repeated submissions per user in memory for the approval window (five minutes, with one minute of forward clock skew). Use a synchronized clock. This is separate from session authentication and permissions.
 
 ## Configuration
 ----------------

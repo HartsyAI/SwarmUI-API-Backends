@@ -8,6 +8,7 @@ public enum ModelModality
 {
     Image,
     Video,
+    Audio,
     Utility
 }
 
@@ -51,6 +52,7 @@ public sealed class ModelDefinition
     /// <summary>Output modality, derived from the <see cref="Family"/> prefix.</summary>
     public ModelModality Modality => Family switch
     {
+        string f when f.StartsWith("audio.") => ModelModality.Audio,
         string f when f.StartsWith("video.") => ModelModality.Video,
         string f when f.StartsWith("utility.") => ModelModality.Utility,
         _ => ModelModality.Image

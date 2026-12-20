@@ -22,7 +22,9 @@ public sealed class TestHost : IDisposable
         T2IParamTypes.RegisterDefaults();
         Program.Backends = new();
         Program.Sessions = new();
+        Program.Extensions.Extensions.Add(new AudioLab.AudioLab());
         new SwarmUIAPIBackends().OnInit();
+        Program.Extensions.Extensions.Clear();
         Program.Sessions.ApplyDefaultPermissions();
     }
 
@@ -33,7 +35,7 @@ public sealed class TestHost : IDisposable
     }
 }
 
-public sealed class BackendTests : IClassFixture<TestHost>
+public sealed partial class BackendTests : IClassFixture<TestHost>
 {
     [Fact]
     public void AllProvidersHaveBuildersAndKnownFamilies()

@@ -13,7 +13,7 @@ async function fixture(t) {
     page.on('pageerror', error => errors.push(error.message));
     t.after(() => assert.deepEqual(errors, []));
     await page.setContent(`<script>
-        let featureSetChangers = [], currentModelHelper = {}, gen_param_types = [{id:'steps', feature_flag:'sampling'}];
+        let hideParamCallbacks = [], postParamBuildSteps = [], backendsRevisedCallbacks = [], featureSetChangers = [], currentModelHelper = {}, gen_param_types = [{id:'steps', feature_flag:'sampling'}];
         function reviseBackendFeatureSet() {}
         function hideUnsupportableParams() {}
     </script>`);
@@ -33,4 +33,52 @@ test('fal video and local Generate controls switch without AudioLab', async t =>
         return [active.includes('fal_video_audio'), removed.includes('fal_video_audio'), gen_param_types[0].feature_flag];
     });
     assert.deepEqual(result, [true, true, 'sampling']);
+});
+
+test('only a confirmed button click can authorize a single sound', async t => {
+    let page = await fixture(t);
+    await page.evaluate(() => {
+        window.translate = s => s;
+        window.calls = [];
+        window.mainGenHandler = {doGenerate: args => calls.push(args)};
+        window.isParamEnabled = () => true;
+        document.body.innerHTML = '<div id="input_group_content_cloudsoundeffects"><input id="input_falsoundseconds" value="1.5">' +
+            '<input type="checkbox" id="input_group_content_cloudsoundeffects_toggle"></div>';
+        gen_param_types.push({id:'images',feature_flag:null}, {id:'falsoundseconds'}, {id:'falsoundapproval'});
+        currentModelHelper = {curModel:'sample', curArch:'api_cloud_audio'};
+        postParamBuildSteps[0]();
+        postParamBuildSteps[0]();
+    });
+    let button = page.locator('.api-paid-sound');
+    assert.equal(await button.count(), 1);
+    assert.ok(await button.isDisabled());
+    await page.locator('input[type=checkbox]').check();
+    let flags = await page.evaluate(() => featureSetChangers[0]()[0]);
+    assert.ok(!flags.includes('api_fal_sfx'));
+    await button.click();
+    assert.equal(await page.evaluate(() => calls.length), 0);
+    await page.evaluate(() => {
+        APIBackendsConfig.capabilities = { sample: {family:'audio.fal_sfx', flags:['api_fal_sfx']} };
+        featureSetChangers[0]();
+        hideParamCallbacks[0]();
+    });
+    assert.ok(await page.evaluate(() => gen_param_types.find(p => p.id == 'falsoundapproval').feature_missing));
+    page.once('dialog', d => d.dismiss());
+    await button.click();
+    assert.equal(await page.evaluate(() => calls.length), 0);
+    page.once('dialog', d => d.accept());
+    await button.click();
+    assert.ok(await button.isDisabled());
+    let calls = await page.evaluate(() => window.calls);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].falsoundapproval, /^pay-fal:[0-9]+:[a-f0-9]{32}$/);
+    assert.deepEqual([calls[0].images, calls[0].batchsize, calls[0].falsoundseconds], [1, 1, 1.5]);
+    for (let arch of ['fal_api', 'kokoro_tts', 'sdxl']) {
+        let result = await page.evaluate(arch => {
+            currentModelHelper = {curArch:arch, curModel:'other'};
+            let [, removed] = featureSetChangers[0]();
+            return [removed.includes('api_fal_sfx'), gen_param_types.find(p => p.id == 'images').feature_flag];
+        }, arch);
+        assert.deepEqual(result, [true, null]);
+    }
 });
