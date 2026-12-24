@@ -56,9 +56,9 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
 
 Fal.ai acts as a unified gateway to models from many providers. With a single Fal API key you get access to all of them.
 
-**Image Models** include FLUX (dev, schnell, pro, ultra, kontext, flex, LoRA, general), FLUX.2 (pro, max, dev, flex, klein 9B/4B), FLUX.3 (3.1, 3), Recraft (V3, V4.1), Ideogram (V2, V2a, V3, 4.5, 4.6), Stability AI (SD 3.5 Large, SDXL Lightning), Grok Imagine Image (1.0, 2.0), Google (Nano Banana Pro, Nano Banana 2, Nano Banana 2.1), Kling Image (V3, O3), Qwen Image (base, 2.0, 2.0 Pro, 3), Bria FIBO, ByteDance Seedream (4.0, 5.0 Pro, 5.5), HiDream (I1 Full/Fast, O1), Sana, MiniMax Image-01, Hunyuan Image 3.0, and Z-Image Turbo.
+**Image Models** include Meta Muse Image 2 (generation and editing), FLUX (dev, schnell, pro, ultra, kontext, flex, LoRA, general), FLUX.2 (pro, max, dev, flex, klein 9B/4B), FLUX.3 (3.1, 3), Recraft (V3, V4.1), Ideogram (V2, V2a, V3, 4.5, 4.6), Stability AI (SD 3.5 Large, SDXL Lightning), Grok Imagine Image (1.0, 2.0), Google (Nano Banana Pro, Nano Banana 2, Nano Banana 2.1), Kling Image (V3, O3), Qwen Image (base, 2.0, 2.0 Pro, 3), Bria FIBO, ByteDance Seedream (4.0, 5.0 Pro, 5.5), HiDream (I1 Full/Fast, O1), Sana, MiniMax Image-01, Hunyuan Image 3.0, and Z-Image Turbo.
 
-**Video Models** include ByteDance Seedance (2.5, 2.5 Flash, 2.0, 2.0 Fast, 2.0 Mini, 1.0 Pro, 1.0 Lite), Veo (3.1, 3.1 Lite, 3), Kling (4.0, 4.0 Flash, O3, V3, V3 Turbo Pro, V2.5 Turbo Pro), Grok Imagine Video (1.5, 1.0), MiniMax (H3, H3 Max, Hailuo 2.3, Hailuo 02), PixVerse (V5, V6, V6 Max, C1), Wan (3.0, 3.0 Prime, 2.7, 2.6, 2.5, 2.2), LTX (2.5 Pro/Fast, 2 19B and 13B distilled), Vidu (Q4, Q3), Luma Ray 3.2, Kandinsky 6 Pro, Gemini Omni Flash 1.2, and FLUX 3 video.
+**Video Models** include Meta Muse Video 2, ByteDance Seedance (2.6, 2.6 Flash, 2.5, 2.5 Flash, 2.0, 2.0 Fast, 2.0 Mini, 1.0 Pro, 1.0 Lite), Veo (3.1, 3.1 Lite, 3), Kling (4.5 Preview, 4.0, 4.0 Flash, O3, V3, V3 Turbo Pro, V2.5 Turbo Pro), Grok Imagine Video (1.5, 1.0), MiniMax (H3, H3 Max, Hailuo 2.3, Hailuo 02), PixVerse (V7, V5, V6, V6 Max, C1), Wan (3.0, 3.0 Prime, 2.7, 2.6, 2.5, 2.2), LTX (2.5 Pro/Fast, 2 19B and 13B distilled), Vidu (Q4, Q3), Luma Ray 3.2, Kandinsky 6 Pro, Gemini Omni Flash 1.2, and FLUX 3 video.
 
 **Utility Models** include background removal (rembg, Bria RMBG 2.0/3.0, BEN V2, BiRefNet V2), upscaling (Clarity, Topaz, Creative Upscaler, ESRGAN, Topaz Video), face restoration (CodeFormer), and video background removal (Bria Video BG Removal).
 
@@ -135,6 +135,27 @@ If you prefer to install manually:
 4. Enter a prompt and click **Generate**
 
 Video outputs are saved as `.mp4` files. Image outputs follow your normal image format settings.
+
+### fal image and video workflows
+
+Under **API Models/Fal**, choose a model by input type. For a reference model, enter comma-separated media URLs. An Init Image becomes the first reference image. Use `@Image1`, `@Video1` and `@Audio1` in prompts where supported. Each generation uses fal credits.
+
+| Model | How to use it |
+|---|---|
+| [Kling 4.5 Preview](https://fal.ai/models/kling/v4.5-preview/text-to-video/api) | Choose text, a start or end frame, or 1–9 reference images. For a 480p draft, copy `sui_extra_data.fal_draft_id` from the result metadata into **Kling Draft ID** on the draft-to-video model before expiry. Rendering the 1080p version is a separate paid request. |
+| [Seedance 2.6](https://fal.ai/models/bytedance/seedance-2.6/reference-to-video/api) and Flash | Choose text, image or reference input. In **Seedance Reference Task**, editing follows the source duration and shape. Extension follows its shape. Both require a video URL. Standard supports 4K, Flash up to 1080p. |
+| [PixVerse V7](https://fal.ai/models/pixverse/v7/reference-to-video/api) | Choose 3–60 seconds and up to 2K. Reference mode requires an image or video and accepts optional audio. |
+| [Muse Image 2](https://fal.ai/models/meta/muse-image-2/edit/api) | Generate from text or edit 1–10 inputs. Batch Size controls outputs per paid call, up to 10. |
+| [Muse Video 2](https://fal.ai/models/meta/muse-video-2/video-to-video/api) | Generate from text, an image or references. Use **Reference Video URLs** for editing and **Input Video URL** to continue one clip. Outputs are 720p and 4–30 seconds. |
+
+### Fal Assets
+
+Enable fal on a running API backend with **Custom Base URL** blank. Use your own fal key and the **Use Fal.ai API** permission. The **Fal Assets** tab asks before each paid request. Supply public HTTPS links that fal can read.
+
+- [Seed3D 3.0](https://fal.ai/models/bytedance/seed3d/v3/api) creates a GLB from a front image with up to five additional views. Choose geometry quality and optional textures. [Texture a GLB](https://fal.ai/models/bytedance/seed3d/v3/texture/api) accepts an untextured GLB under 100 MB and can preserve UVs.
+- [Comfy Tatami](https://fal.ai/models/comfy-org/tatami/image-to-material/api) returns five original PNGs with optional seamless tiling. The height map retains its 16-bit precision.
+
+Save files from the temporary links before they expire. These results stay outside the image gallery. With ThreeD installed, use **Import into ThreeD** to save a GLB to your library. If the browser cannot fetch it, save the file and import it manually. Check fal history before retrying a timed-out request.
 
 ### Optional Cloud Audio
 
@@ -219,7 +240,7 @@ SwarmUI-API-Backends/
     Ideogram.cs                -- Ideogram provider
     Grok.cs                    -- Grok/xAI provider
     Google.cs                  -- Google provider (Gemini)
-    Fal.cs                     -- Fal.ai provider (203 models)
+    Fal.cs                     -- Fal.ai provider
   Assets/
     api-backends.js            -- UI parameter visibility (feature flags)
   SwarmUIAPIBackends.cs        -- Extension entry point, param registration

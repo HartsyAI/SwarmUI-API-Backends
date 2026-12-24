@@ -44,6 +44,7 @@
             let response = await fetch(url, { credentials: 'omit', redirect: 'error' });
             if (!response.ok) throw new Error();
             let blob = await response.blob();
+            if (blob.size > 100 * 1024 * 1024) throw new Error();
             let mesh = await new Promise((resolve, reject) => {
                 let reader = new FileReader();
                 reader.onload = () => resolve(reader.result);
@@ -83,7 +84,7 @@
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (button.disabled || !confirm('Send these inputs to fal and pay for one ' + fields.workflow.selectedOptions[0].text + ' request?')) return;
+        if (!event.isTrusted || button.disabled || !confirm('Send these inputs to fal and pay for one ' + fields.workflow.selectedOptions[0].text + ' request?')) return;
         let body = Object.fromEntries(new FormData(form));
         body.action = body.workflow;
         delete body.workflow;

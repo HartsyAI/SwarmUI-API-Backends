@@ -1,7 +1,6 @@
 using System.IO;
 using System.Net.Http;
 using System.Text;
-using System.Globalization;
 using Hartsy.Extensions.APIBackends.Models;
 using Newtonsoft.Json.Linq;
 using SwarmUI.Core;
@@ -33,6 +32,7 @@ internal static class FalAudio
         UseCookies = false,
         PooledConnectionLifetime = TimeSpan.FromMinutes(10)
     });
+
     internal static void Register()
     {
         T2IParamGroup group = new("Cloud Sound Effects", Toggles: true, Open: true, OrderPriority: -20);
