@@ -132,6 +132,13 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Received successful response: {response.StatusCode}");
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Response body: {(responseText.Length > LogResponseLimit ? $"{responseText[..LogResponseLimit]}… ({responseText.Length} chars)" : responseText)}");
             JObject responseJson = JObject.Parse(responseText);
+            if (responseJson["draft_id"]?.Type == JTokenType.String
+                && APIProviderRegistry.TryGetModel(input.Get(T2IParamTypes.Model)?.Name ?? "", out ModelDefinition selected)
+                && selected.Family == "video.kling45")
+            {
+                input.ExtraMeta["fal_draft_id"] = (string)responseJson["draft_id"];
+                if (responseJson["draft_expires_at"] is JToken expiry) input.ExtraMeta["fal_draft_expires_at"] = expiry.ToString();
+            }
             byte[][] data = await config.ProcessResponse(responseJson, apiKey);
             MediaType mediaType = DetermineResponseMediaType(responseJson, input);
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Response media type: {mediaType.Extension}, {data.Length} result(s)");

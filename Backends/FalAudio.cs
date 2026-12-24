@@ -33,8 +33,6 @@ internal static class FalAudio
         UseCookies = false,
         PooledConnectionLifetime = TimeSpan.FromMinutes(10)
     });
-    private static readonly Dictionary<(string User, Guid Id), long> Used = [];
-
     internal static void Register()
     {
         T2IParamGroup group = new("Cloud Sound Effects", Toggles: true, Open: true, OrderPriority: -20);
@@ -115,29 +113,6 @@ internal static class FalAudio
         }
     }
 
-    /// <summary>Deduplicate retries across backend instances. An approval never comes from a saved control.</summary>
-    private static void Consume(T2IParamInput input, string prefix)
-    {
-        string[] parts = input.Get(Approval).Split(':');
-        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (parts.Length != 3 || parts[0] != prefix || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long issued)
-            || issued < now - 300 || issued > now + 60 || !Guid.TryParseExact(parts[2], "N", out Guid id))
-        {
-            throw new SwarmUserErrorException("Invalid or expired audio approval. Check your clock and confirm again.");
-        }
-        lock (Used)
-        {
-            foreach ((string User, Guid Id) expired in Used.Where(pair => pair.Value < now).Select(pair => pair.Key).ToArray())
-            {
-                Used.Remove(expired);
-            }
-            if (!Used.TryAdd((input.SourceSession.User.UserID, id), issued + 300))
-            {
-                throw new SwarmUserErrorException("This paid audio request was already submitted.");
-            }
-        }
-    }
-
     internal static async Task<AudioFile> Generate(T2IParamInput input, string key, HttpClient client)
     {
         (ModelDefinition model, string prefix, int maxDurationMs, int maxMiB) = Validate(input);
@@ -151,10 +126,10 @@ internal static class FalAudio
         };
         DynamicAPIBackend.AddAuthHeader(request, "fal_api", key);
         token.ThrowIfCancellationRequested();
-        Consume(input, prefix);
+        FalPayment.Consume(input.SourceSession.User.UserID, input.Get(Approval), prefix);
         try
         {
-            byte[] json = await Read(client, request, 64 * 1024, token);
+            byte[] json = await FalPayment.Read(client, request, 64 * 1024, token);
             string url = (string)JObject.Parse(Encoding.UTF8.GetString(json))["audio"]?["url"];
             if (!Uri.TryCreate(url, UriKind.Absolute, out Uri media) || media.Scheme != Uri.UriSchemeHttps
                 || !media.IsDefaultPort || media.UserInfo.Length != 0
@@ -163,7 +138,7 @@ internal static class FalAudio
                 throw new SwarmUserErrorException("fal returned an invalid audio location.");
             }
             using HttpRequestMessage download = new(HttpMethod.Get, media);
-            byte[] bytes = await Read(client, download, maxMiB * 1024 * 1024, token);
+            byte[] bytes = await FalPayment.Read(client, download, maxMiB * 1024 * 1024, token);
             using MemoryStream stream = new(bytes, writable: false);
             ATL.Track track = new(stream);
             if (track.AudioFormat.ID != ATL.AudioData.AudioDataIOFactory.CID_MPEG || track.SampleRate != 44100
@@ -193,30 +168,4 @@ internal static class FalAudio
         media.IdnHost == "fal.media" || media.IdnHost.EndsWith(".fal.media", StringComparison.Ordinal)
         || (model.Family == "audio.fal_music" && media.IdnHost == "storage.googleapis.com"
             && media.AbsolutePath.StartsWith("/falserverless/", StringComparison.Ordinal));
-
-    private static async Task<byte[]> Read(HttpClient client, HttpRequestMessage request, int limit, CancellationToken token)
-    {
-        using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new SwarmUserErrorException($"fal audio request failed (HTTP {(int)response.StatusCode}). Check fal history before retrying.");
-        }
-        if (response.Content.Headers.ContentLength > limit)
-        {
-            throw new SwarmUserErrorException("fal response exceeds the audio size limit.");
-        }
-        await using Stream source = await response.Content.ReadAsStreamAsync(token);
-        using MemoryStream data = new();
-        byte[] buffer = new byte[16384];
-        int count;
-        while ((count = await source.ReadAsync(buffer, token)) != 0)
-        {
-            if (data.Length + count > limit)
-            {
-                throw new SwarmUserErrorException("fal response exceeds the audio size limit.");
-            }
-            data.Write(buffer, 0, count);
-        }
-        return data.ToArray();
-    }
 }

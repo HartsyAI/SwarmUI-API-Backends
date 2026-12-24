@@ -939,7 +939,7 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
 
 #region Fal.ai Request Builder
 
-public sealed class FalRequestBuilder : BaseRequestBuilder
+public sealed partial class FalRequestBuilder : BaseRequestBuilder
 {
     /// <summary>Fills in the params for one model family. Families are declared on the model, never inferred from its name.</summary>
     private delegate void FamilyBuilder(T2IParamInput input, JObject request, ModelDefinition model);
@@ -982,6 +982,12 @@ public sealed class FalRequestBuilder : BaseRequestBuilder
         ["image.bria"] = (i, r, m) => BuildBriaImageParams(i, r),
         ["video.kling"] = (i, r, m) => BuildKlingVideoParams(i, r),
         ["video.kling_start_image"] = (i, r, m) => BuildKlingStartImageParams(i, r),
+        ["video.kling45"] = KlingPreview,
+        ["video.kling45_draft"] = KlingDraft,
+        ["video.seedance26"] = Seedance26,
+        ["video.pixverse7"] = PixVerse7,
+        ["video.muse2"] = MuseVideo,
+        ["image.muse2"] = MuseImage,
         ["video.kling4"] = (i, r, m) => BuildKling4VideoParams(i, r, aspect: true),
         ["video.kling4_i2v"] = (i, r, m) => BuildKling4VideoParams(i, r, aspect: false),
         ["video.veo"] = (i, r, m) => BuildVeoVideoParams(i, r),

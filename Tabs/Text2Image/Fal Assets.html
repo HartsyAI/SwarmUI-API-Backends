@@ -1,0 +1,52 @@
+<div class="container py-4 h-100 overflow-auto" data-requiredpermission="use_fal_api">
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <h4>Meshes and materials</h4>
+            <p>Use public HTTPS links. Each run sends the selected inputs to fal and uses your fal credits.</p>
+            <form id="fal-assets-form" class="d-grid gap-3">
+                <label>Workflow
+                    <select class="form-select" name="workflow">
+                        <option value="shape">Seed3D 3.0 · Image to mesh</option>
+                        <option value="texture">Seed3D 3.0 · Texture a GLB</option>
+                        <option value="material">Comfy Tatami · Texture to PBR maps</option>
+                    </select>
+                </label>
+                <label>Source image
+                    <input class="form-control" type="url" name="image_url" placeholder="https://…" required>
+                </label>
+                <fieldset data-mode="shape">
+                    <label class="w-100">Geometry quality
+                        <select class="form-select" name="geometry_quality">
+                            <option>low</option><option selected>medium</option><option>high</option><option>xhigh</option><option>ultra</option>
+                        </select>
+                    </label>
+                    <label class="mt-2"><input type="checkbox" name="texture" checked> Generate textures</label>
+                </fieldset>
+                <fieldset data-mode="texture" hidden disabled>
+                    <label class="w-100">Untextured GLB under 100 MB
+                        <input type="url" class="form-control" name="mesh_url" placeholder="https://…" required>
+                    </label>
+                    <label class="mt-2"><input type="checkbox" name="preserve_uv"> Preserve UVs</label>
+                </fieldset>
+                <fieldset data-mode="shape texture">
+                    <label class="w-100">Texture resolution
+                        <select class="form-select" name="texture_resolution"><option>4k</option><option>8k</option></select>
+                    </label>
+                    <details class="mt-3"><summary>Additional views (optional)</summary>
+                        <div id="fal-asset-views" class="d-grid gap-2 mt-2"></div>
+                    </details>
+                </fieldset>
+                <fieldset data-mode="material" hidden disabled>
+                    <label><input type="checkbox" name="tile" checked> Seamless tiling</label>
+                </fieldset>
+                <button type="submit" class="btn btn-primary">Generate with fal credits</button>
+            </form>
+        </div>
+        <section class="col-lg-6 offset-lg-1">
+            <h4>Original files</h4>
+            <p>Save these temporary links before they expire. Results are separate from Swarm's image history.</p>
+            <p id="fal-assets-status" role="status"></p>
+            <div id="fal-assets-results" class="d-grid gap-2"></div>
+        </section>
+    </div>
+</div>
