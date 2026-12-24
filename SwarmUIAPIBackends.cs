@@ -151,6 +151,10 @@ public class SwarmUIAPIBackends : Extension
     /// <summary>Shared by any i2v model that accepts a final frame (Wan 2.7, Seedance 2.5).</summary>
     public static T2IRegisteredParam<string> EndImageUrlParam;
     public static T2IRegisteredParam<string> DurationParam_Seedance25;
+    public static T2IRegisteredParam<string> Kling45Duration, Kling45Aspect, Kling45Resolution, Kling45Draft;
+    public static T2IRegisteredParam<string> Seed26Duration, Seed26Aspect, Seed26Resolution, Seed26FlashResolution, Seed26Task;
+    public static T2IRegisteredParam<string> Pix7Duration, Pix7Aspect, Pix7RefAspect, Pix7Resolution;
+    public static T2IRegisteredParam<string> Muse2Duration, Muse2Aspect, Muse2SourceAspect, Muse2ImageAspect;
     public static T2IRegisteredParam<bool> PromptExpansionParam_Wan, MultiShotsParam_Wan;
     public static T2IRegisteredParam<string> DurationParam_KlingTurbo;
 
@@ -215,6 +219,7 @@ public class SwarmUIAPIBackends : Extension
     public override void OnPreInit()
     {
         ScriptFiles.Add("Assets/api-backends.js");
+        ScriptFiles.Add("Assets/fal-assets.js");
     }
 
     public override void OnInit()
@@ -988,6 +993,37 @@ public class SwarmUIAPIBackends : Extension
             => T2IParamTypes.Register<string>(new(name, desc, def, GetValues: _ => [.. values], OrderPriority: order,
                 Group: advanced ? T2IParamTypes.GroupAdvancedVideo : T2IParamTypes.GroupText2Video, FeatureFlag: flag));
 
+        string[] videoRatios = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
+        string[] pixRatios = [.. videoRatios, "3:2", "2:3"];
+        Kling45Duration = VideoChoice("Kling Four Five Duration", "Clip length in seconds.", "10", Secs(3, 45, 10), "fal_kling45", -10);
+        Kling45Aspect = VideoChoice("Kling Four Five Aspect Ratio", "Auto follows the prompt.", "16:9", ["auto", .. videoRatios], "fal_kling45_aspect", -9);
+        Kling45Resolution = VideoChoice("Kling Four Five Resolution", "480p creates a draft. Copy its ID from the result metadata to finish it before expiry.",
+            "1080p", ["480p///480p draft", "1080p"], "fal_kling45", -8);
+        Kling45Draft = T2IParamTypes.Register<string>(new("Kling Draft ID", "Paste the fal_draft_id of a 480p preview to render it at 1080p.",
+            "", Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_kling45_draft"));
+
+        Seed26Duration = VideoChoice("Seedance Two Six Duration", "Clip length in seconds. Editing follows the input duration.",
+            "auto", ["auto", .. Secs(4, 30, 0)], "fal_seed26", -10);
+        Seed26Aspect = VideoChoice("Seedance Two Six Aspect Ratio", "Editing and extension follow the input video.",
+            "auto", ["auto", .. videoRatios], "fal_seed26_aspect", -9);
+        Seed26Resolution = VideoChoice("Seedance Two Six Resolution", "Higher resolutions cost more.", "720p", ["720p", "1080p", "4k"], "fal_seed26_standard", -8);
+        Seed26FlashResolution = VideoChoice("Seedance Two Six Flash Resolution", "Output resolution.", "720p", ["720p", "1080p"], "fal_seed26_flash", -8);
+        Seed26Task = VideoChoice("Seedance Reference Task", "Editing and extension require a reference video. Use @Image1, @Video1 or @Audio1 in the prompt.",
+            "reference", ["reference", "editing", "extension", "auto"], "fal_seed26_task", -11);
+
+        Pix7Duration = VideoChoice("PixVerse Seven Duration", "Clip length in seconds.", "5", Secs(3, 60, 5), "fal_pix7", -10);
+        Pix7Aspect = VideoChoice("PixVerse Seven Aspect Ratio", "Output shape.", "16:9", pixRatios, "fal_pix7_aspect", -9);
+        Pix7RefAspect = VideoChoice("PixVerse Seven Reference Aspect", "Refer to inputs as @Image1, @Video1 or @Audio1.",
+            "auto", ["auto", .. pixRatios], "fal_pix7_ref_aspect", -9);
+        Pix7Resolution = VideoChoice("PixVerse Seven Resolution", "Higher resolutions cost more.", "720p", ["480p", "720p", "1080p", "2k"], "fal_pix7", -8);
+
+        Muse2Duration = VideoChoice("Muse Two Duration", "Clip length in seconds at 720p.", "5", Secs(4, 30, 5), "fal_muse2", -10);
+        Muse2Aspect = VideoChoice("Muse Two Video Aspect Ratio", "Output shape.", "16:9", videoRatios, "fal_muse2_aspect", -9);
+        Muse2SourceAspect = VideoChoice("Muse Two Source Aspect Ratio", "Auto follows the source media.", "auto",
+            ["auto", .. videoRatios], "fal_muse2_auto", -9);
+        Muse2ImageAspect = ImageChoice("Muse Two Image Aspect Ratio", "Auto lets Muse select the output size.", "auto",
+            ["auto", .. pixRatios, "5:4", "4:5"], "fal_muse2_image", -9);
+
         DurationParam_Wan3 = VideoChoice("Wan Three Video Duration",
             "Length of the generated video in seconds. 'Auto' lets the model pick a length from the prompt.", "auto",
             ["auto///Auto (Default)", "3///3 seconds", "5///5 seconds", "8///8 seconds", "10///10 seconds", "15///15 seconds"], "fal_wan3_params", -10);
@@ -1247,7 +1283,10 @@ public class SwarmUIAPIBackends : Extension
             "fal_luma32_params", "fal_luma32_extras", "fal_kand6_aspect", "fal_h3max_params", "fal_omni_params",
             "fal_img_common", "fal_img_safety", "fal_img_format", "fal_aspect_format", "fal_img_size", "fal_img_steps",
             "fal_krea3_params", "fal_mai_params", "fal_uni1_params", "fal_uni1_t2i", "fal_fibo2_resolution", "fal_vidu4_aspect", "fal_flux2_params", "fal_nb2_params",
-            "fal_flux2_edit_params"
+            "fal_flux2_edit_params",
+            "fal_kling45", "fal_kling45_aspect", "fal_kling45_draft", "fal_seed26", "fal_seed26_task", "fal_seed26_aspect",
+            "fal_seed26_standard", "fal_seed26_flash", "fal_pix7", "fal_pix7_aspect", "fal_pix7_ref_aspect",
+            "fal_muse2", "fal_muse2_aspect", "fal_muse2_auto", "fal_muse2_image"
         ];
 
         string[] incompatibleFlags = [

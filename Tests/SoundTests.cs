@@ -22,6 +22,7 @@ public sealed partial class BackendTests
         internal readonly List<HttpMethod> Calls = [];
         internal string Endpoint = "elevenlabs/sound-effects/v3";
         internal JObject Body;
+        internal JObject Result;
         internal HttpStatusCode Status = HttpStatusCode.OK;
         internal string Location = "https://v3.fal.media/files/example.mp3";
         internal byte[] Media = SilentMp3();
@@ -53,7 +54,7 @@ public sealed partial class BackendTests
                 Assert.Equal("https://fal.run/" + Endpoint, request.RequestUri.AbsoluteUri);
                 Assert.Equal("Key dummy", request.Headers.GetValues("Authorization").Single());
                 Body = JObject.Parse(await request.Content.ReadAsStringAsync(token));
-                return new(Status) { Content = new StringContent(new JObject { ["audio"] = new JObject { ["url"] = Location } }.ToString()) };
+                return new(Status) { Content = new StringContent((Result ?? new JObject { ["audio"] = new JObject { ["url"] = Location } }).ToString()) };
             }
             Assert.False(request.Headers.Contains("Authorization"));
             Assert.Equal(Location, request.RequestUri.AbsoluteUri);

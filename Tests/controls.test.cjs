@@ -146,3 +146,44 @@ test('music confirms rounded billing and submits one short instrumental', async 
     assert.equal(calls[0].falinstrumental, true);
     assert.match(calls[0].falsoundapproval, /^pay-fal-music:[0-9]+:[a-f0-9]{32}$/);
 });
+
+test('fal assets asks once, separates input modes and keeps the original files', async t => {
+    let page = await fixture(t);
+    let html = require('node:fs').readFileSync(join(__dirname, '../Tabs/Text2Image/Fal Assets.html'), 'utf8');
+    await page.evaluate(markup => {
+        document.body.insertAdjacentHTML('beforeend', markup + '<a id="maintab_threed"></a>');
+        window.session_id = 'test-session';
+        window.submissions = [];
+        window.sendJsonToServer = (route, payload, callback) => {
+            submissions.push({route, payload});
+            let files = payload.action == 'material' ? { height: 'https://v3.fal.media/height.png' } : { glb: 'https://fal.media/shape.glb' };
+            callback(200, { files });
+        };
+    }, html);
+    await page.addScriptTag({ path: join(__dirname, '../Assets/fal-assets.js') });
+    let submit = page.getByText('Generate with fal credits');
+    await page.locator('[name=image_url]').fill('https://example.org/photo.jpg');
+    await page.locator('[name=texture]').uncheck();
+    page.once('dialog', dialog => dialog.dismiss());
+    await submit.click();
+    assert.equal(await page.evaluate(() => submissions.length), 0);
+    page.on('dialog', dialog => dialog.accept());
+    await submit.click();
+    assert.equal(await page.getByText('Import into ThreeD').count(), 1);
+    await page.locator('[name=workflow]').selectOption('texture');
+    await page.locator('[name=mesh_url]').fill('https://example.org/mesh.glb');
+    await submit.click();
+    await page.locator('[name=workflow]').selectOption('material');
+    await submit.click();
+    let calls = await page.evaluate(() => submissions);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0].route, 'API/APIBackendsFalAssets');
+    assert.equal(calls[0].payload.texture, false);
+    assert.equal(calls[0].payload.texture_resolution, undefined);
+    assert.equal(calls[1].payload.mesh_url, 'https://example.org/mesh.glb');
+    assert.equal(calls[1].payload.geometry_quality, undefined);
+    assert.equal(calls[2].payload.mesh_url, undefined);
+    assert.equal(calls[2].payload.tile, true);
+    assert.match(calls[2].payload.approval, /^pay-fal-material:[0-9]+:[a-f0-9]{32}$/);
+    assert.equal(await page.getByText('height PNG').getAttribute('href'), 'https://v3.fal.media/height.png');
+});

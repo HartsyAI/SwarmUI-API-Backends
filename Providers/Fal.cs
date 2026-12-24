@@ -3,7 +3,7 @@ using Hartsy.Extensions.APIBackends.Models;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
-public sealed class FalProvider : IProviderSource
+public sealed partial class FalProvider : IProviderSource
 {
     public static FalProvider Instance { get; } = new();
 
@@ -40,6 +40,7 @@ public sealed class FalProvider : IProviderSource
         .AddModels(AdditionalVideoModels)
         .AddModels(AdditionalReferenceAndImageModels)
         .AddModels(UtilityModels)
+        .AddModels(MediaModels())
         .AddModels([ModelDefinitionBuilder.Create()
             .WithId("Audio/Sound Effects/elevenlabs-v3")
             .WithTitle("ElevenLabs Sound Effects v3 (paid via fal)")

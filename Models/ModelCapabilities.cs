@@ -42,6 +42,12 @@ public static class ModelCapabilities
         ["image.bfl_steps"] = ["fal_img_steps"],
         ["utility.image"] = ["fal_utility_params"],
         ["utility.video"] = ["fal_utility_params", "fal_utility_video_params"],
+        ["video.kling45"] = ["fal_kling45"],
+        ["video.kling45_draft"] = ["fal_kling45_draft"],
+        ["video.seedance26"] = ["fal_seed26", "fal_video_audio"],
+        ["video.pixverse7"] = ["fal_pix7", "fal_video_audio"],
+        ["video.muse2"] = ["fal_muse2"],
+        ["image.muse2"] = ["fal_muse2_image", "fal_img_format"],
         ["video.kling"] = ["fal_kling_video_params", "fal_kling_audio", "fal_kling_negative"],
         ["video.kling_start_image"] = ["fal_kling_video_params", "fal_kling_audio", "fal_kling_negative"],
         ["video.kling4"] = ["fal_kling_video_params"],
@@ -140,7 +146,7 @@ public static class ModelCapabilities
     [
         "image.standard", "image.aspect", "image.aspect_res",
         "image.qwen2", "image.zimage", "image.nanobanana2", "image.nanobanana21", "image.openai", "image.grok", "image.flux2_edit_dev",
-        "image.flux2_fast", "image.flux2_fast_edit", "image.muse", "image.h3img", "image.h3img_edit"
+        "image.flux2_fast", "image.flux2_fast_edit", "image.muse", "image.muse2", "image.h3img", "image.h3img_edit"
     ];
 
     public static bool SupportsBatch(ModelDefinition model) => BatchCapableFamilies.Contains(model.Family);
