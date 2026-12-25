@@ -16,7 +16,7 @@ public static class APIBackendsPermissions
     public static readonly PermInfo PermUseIdeogram = Permissions.Register(new("use_ideogram", "Use Ideogram API", "Allows using Ideogram's API for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseBlackForest = Permissions.Register(new("use_blackforest", "Use Black Forest Labs API", "Allows using Black Forest Labs' Flux model APIs for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseGrok = Permissions.Register(new("use_grok", "Use Grok API", "Allows using Grok's API for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
-    public static readonly PermInfo PermUseGoogleImagen = Permissions.Register(new("use_google_api", "Use Google API", "Allows using Google's Gemini image generation models for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
+    public static readonly PermInfo PermUseGoogleImagen = Permissions.Register(new("use_google_api", "Use Google API", "Use Google image and video models, and Lyria with separate cloud audio permission.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseFal = Permissions.Register(new("use_fal_api", "Use Fal.ai API", "Allows using Fal.ai's 600+ models for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseCloudAudio = Permissions.Register(new("use_api_cloud_audio", "Use paid cloud audio", "Generate audio with paid providers using your own key.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermViewCapabilities = Permissions.Register(new("view_api_model_capabilities", "View API Model Capabilities", "Allows reading the API model capability map that drives parameter visibility.", PermissionDefault.GUEST, APIBackendsPermGroup));
@@ -211,8 +211,10 @@ public class SwarmUIAPIBackends : Extension
         if (!AudioLabAvailable)
         {
             Newtonsoft.Json.Linq.JToken settings = Program.Backends.BackendTypes["dynamic_api_backend"].NetDescription["settings"];
-            settings.FirstOrDefault(field => string.Equals((string)field["name"], nameof(DynamicAPIBackend.DynamicAPISettings.EnableFalAudio),
-                StringComparison.OrdinalIgnoreCase))?.Remove();
+            foreach (string name in new[] { nameof(DynamicAPIBackend.DynamicAPISettings.EnableFalAudio), nameof(DynamicAPIBackend.DynamicAPISettings.EnableLyria) })
+            {
+                settings.FirstOrDefault(field => string.Equals((string)field["name"], name, StringComparison.OrdinalIgnoreCase))?.Remove();
+            }
         }
     }
 
@@ -220,6 +222,7 @@ public class SwarmUIAPIBackends : Extension
     {
         ScriptFiles.Add("Assets/api-backends.js");
         ScriptFiles.Add("Assets/fal-assets.js");
+        ScriptFiles.Add("Assets/lyria-edit.js");
     }
 
     public override void OnInit()

@@ -16,7 +16,37 @@ public static class APIBackendsAPI
     public static void Register()
     {
         API.RegisterAPICall(APIBackendsListModelCapabilities, false, APIBackendsPermissions.PermViewCapabilities);
+        API.RegisterAPICall(APIBackendsLyriaEdit, false, APIBackendsPermissions.PermUseCloudAudio);
         API.RegisterAPICall(APIBackendsFalAssets, false, APIBackendsPermissions.PermUseFal);
+    }
+
+    private static bool CanEdit(Session session) => session.User.HasPermission(APIBackendsPermissions.PermUseCloudAudio)
+        && session.User.HasPermission(APIBackendsPermissions.PermUseGoogleImagen)
+        && SwarmUIAPIBackends.AudioLabAvailable
+        && Program.Backends.RunningBackendsOfType<DynamicAPIBackend>().Any(b => b.IsEnabled && b.Settings.EnableGoogle
+            && b.Settings.EnableLyria && string.IsNullOrWhiteSpace(b.Settings.CustomBaseUrl));
+
+    /// <summary>Submit one instrumental edit, with no previews or automatic retries.</summary>
+    public static async Task<JObject> APIBackendsLyriaEdit(Session session, JObject raw)
+    {
+        if (!CanEdit(session))
+            return new JObject { ["error"] = "Enable Google and Lyria with AudioLab, the official endpoint and both Google and paid audio permissions." };
+        string key = session.User.GetGenericData("google_api", "key")?.Trim();
+        if (string.IsNullOrEmpty(key)) return new JObject { ["error"] = "Set a paid Google API key in the User tab." };
+        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(session.SessInterrupt.Token, Program.GlobalProgramCancel);
+        stop.CancelAfter(TimeSpan.FromMinutes(6));
+        try
+        {
+            return await LyriaEdit.Submit(raw, session.User.UserID, key, LyriaEdit.Client, stop.Token);
+        }
+        catch (SwarmReadableErrorException ex)
+        {
+            return new JObject { ["error"] = ex.Message };
+        }
+        catch (Exception)
+        {
+            return new JObject { ["error"] = "Unable to retrieve this edit. Check Google billing before retrying." };
+        }
     }
 
     /// <summary>One confirmed Seed3D or Tatami request with the caller's key on the official fal endpoint.</summary>
@@ -48,6 +78,8 @@ public static class APIBackendsAPI
     public static async Task<JObject> APIBackendsListModelCapabilities(Session session)
     {
         bool includeAudio = Program.Backends.RunningBackendsOfType<DynamicAPIBackend>().Any(backend => backend.FalAudioEnabled);
-        return await Task.FromResult(ModelCapabilities.BuildClientMap(includeAudio));
+        JObject capabilities = ModelCapabilities.BuildClientMap(includeAudio);
+        capabilities["lyria"] = CanEdit(session);
+        return await Task.FromResult(capabilities);
     }
 }

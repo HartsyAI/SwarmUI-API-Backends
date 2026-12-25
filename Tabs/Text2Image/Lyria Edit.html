@@ -1,0 +1,43 @@
+<div class="container py-4 h-100 overflow-auto" data-requiredpermission="use_api_cloud_audio">
+    <h4>Lyria 4 · Instrumental edit</h4>
+    <p>Use a WAV or MP3 you have permission to share. No vocals, speech or humming. Each edit sends audio to Google and uses your paid Gemini key.</p>
+    <form id="lyria-form" class="row g-4">
+        <fieldset class="col-lg-6 d-grid gap-3 align-content-start">
+            <label>Source file<input class="form-control" type="file" accept=".wav,.mp3" name="source"></label>
+            <span id="lyria-source"></span>
+            <div class="d-flex gap-3">
+                <label>From (s)<input class="form-control" name="from" type="number" step="0.001" min="0" value="0" required></label>
+                <label>To (s)<input class="form-control" name="to" type="number" step="0.001" min="3" value="3" required></label>
+            </div>
+            <small>Choose 3–70 seconds. Changing the selection clears your takes.</small>
+            <label>Original selection</label>
+            <audio id="lyria-original" controls class="w-100"></audio>
+            <button name="clearAll" type="button" class="btn btn-secondary">Clear audio and takes</button>
+        </fieldset>
+        <fieldset class="col-lg-6 d-grid gap-3 align-content-start">
+            <label>Action<select class="form-select" name="operation">
+                <option value="extend">Extend ending</option><option value="prepend">Prepend intro</option>
+                <option value="section">Regenerate section</option><option value="isolate">Isolate a layer</option>
+                <option value="remove">Remove a layer</option><option value="add">Add a layer</option><option value="swap">Swap a layer</option>
+            </select></label>
+            <label id="lyria-extra">Additional seconds<input class="form-control" name="seconds" type="number" min="1" max="304" step="1" value="15" required></label>
+            <div id="lyria-range" hidden>
+                <p>Relative to the start of the current take</p>
+                <label>Start (s)<input class="form-control" name="start" type="number" min="0" step="1" value="0" required></label>
+                <label>End (s)<input class="form-control" name="end" type="number" min="1" step="1" value="3" required></label>
+            </div>
+            <label>Edit instructions<textarea class="form-control" name="instruction" rows="2" maxlength="1000" required></textarea></label>
+            <label><input type="checkbox" name="instrumental" required> I can share this instrumental with Google.</label>
+            <button class="btn btn-primary" type="submit" disabled>Confirm paid edit…</button>
+            <div id="lyria-take" hidden>
+                <strong id="lyria-label"></strong>
+                <audio id="lyria-result" controls class="w-100 my-2"></audio>
+                <button type="button" class="btn btn-secondary" name="undo">Undo edit</button>
+                <a class="btn btn-secondary" id="lyria-save">Download MP3</a>
+                <button type="button" class="btn btn-secondary" name="send">Send to AudioLab</button>
+                <p class="mt-2">Save takes before leaving this page. Undo removes the current take.</p>
+            </div>
+        </fieldset>
+    </form>
+    <p class="mt-3" role="status" id="lyria-status"></p>
+</div>

@@ -65,6 +65,9 @@ public class DynamicAPIBackend : APIAbstractBackend
         [ConfigComment("Enable Google (Gemini) API models.")]
         public bool EnableGoogle = false;
 
+        [ConfigComment("Enable paid Google Lyria 4 edits. Requires Google, AudioLab and a personal Gemini key.")]
+        public bool EnableLyria = false;
+
         [ConfigComment("Enable Fal.ai API models (600+ models including FLUX, SD, Recraft, etc.).")]
         public bool EnableFal = false;
 
