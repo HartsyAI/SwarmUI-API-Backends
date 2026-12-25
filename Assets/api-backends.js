@@ -533,6 +533,7 @@ function loadAPIBackendCapabilities() {
             return;
         }
         APIBackendsConfig.capabilities = data.models;
+        document.dispatchEvent(new CustomEvent('api-backends-lyria', { detail: data.lyria === true }));
         console.log(`[api-backends] loaded capabilities for ${Object.keys(data.models).length} models`);
         reviseBackendFeatureSet();
         hideUnsupportableParams();

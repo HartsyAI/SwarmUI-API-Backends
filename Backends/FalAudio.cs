@@ -126,10 +126,10 @@ internal static class FalAudio
         };
         DynamicAPIBackend.AddAuthHeader(request, "fal_api", key);
         token.ThrowIfCancellationRequested();
-        FalPayment.Consume(input.SourceSession.User.UserID, input.Get(Approval), prefix);
+        PaidRequest.Consume(input.SourceSession.User.UserID, input.Get(Approval), prefix);
         try
         {
-            byte[] json = await FalPayment.Read(client, request, 64 * 1024, token);
+            byte[] json = await PaidRequest.Read(client, request, 64 * 1024, token);
             string url = (string)JObject.Parse(Encoding.UTF8.GetString(json))["audio"]?["url"];
             if (!Uri.TryCreate(url, UriKind.Absolute, out Uri media) || media.Scheme != Uri.UriSchemeHttps
                 || !media.IsDefaultPort || media.UserInfo.Length != 0
@@ -138,7 +138,7 @@ internal static class FalAudio
                 throw new SwarmUserErrorException("fal returned an invalid audio location.");
             }
             using HttpRequestMessage download = new(HttpMethod.Get, media);
-            byte[] bytes = await FalPayment.Read(client, download, maxMiB * 1024 * 1024, token);
+            byte[] bytes = await PaidRequest.Read(client, download, maxMiB * 1024 * 1024, token);
             using MemoryStream stream = new(bytes, writable: false);
             ATL.Track track = new(stream);
             if (track.AudioFormat.ID != ATL.AudioData.AudioDataIOFactory.CID_MPEG || track.SampleRate != 44100

@@ -101,8 +101,8 @@ internal static class FalAssets
         };
         DynamicAPIBackend.AddAuthHeader(request, "fal_api", key);
         cancel.ThrowIfCancellationRequested();
-        FalPayment.Consume(user, (string)input["approval"], "pay-fal-" + (string)input["action"]);
-        byte[] json = await FalPayment.Read(client, request, 128 * 1024, cancel);
+        PaidRequest.Consume(user, (string)input["approval"], "pay-fal-" + (string)input["action"]);
+        byte[] json = await PaidRequest.Read(client, request, 128 * 1024, cancel);
         return Files(JObject.Parse(Encoding.UTF8.GetString(json)), (string)input["action"] == "material");
     }
 }
