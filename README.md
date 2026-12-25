@@ -157,6 +157,14 @@ Enable fal on a running API backend with **Custom Base URL** blank. Use your own
 
 Save files from the temporary links before they expire. These results stay outside the image gallery. With ThreeD installed, use **Import into ThreeD** to save a GLB to your library. If the browser cannot fetch it, save the file and import it manually. Check fal history before retrying a timed-out request.
 
+### Lyria 4 instrumental edits
+
+With [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) installed, enable **Google** and **EnableLyria** on the same running backend. Leave Custom Base URL blank. Grant **Use Google API** and **Use paid cloud audio**. Each user supplies their own paid Gemini key in the User tab.
+
+Open **Lyria Edit**. Select an instrumental WAV or MP3 you have permission to upload. Choose the start and end in seconds. Only that selection leaves your browser when you confirm. Google rejects speech, singing and humming. Each confirmed action sends one [Lyria 4 edit](https://ai.google.dev/gemini-api/docs/music-generation?generate-content=true#edit-a-song) to Google and can incur charges. Check billing before retrying a timeout.
+
+Extend or prepend, regenerate a time range within the selection, or change one layer at a time. The result is a stereo MP3. Your file stays intact. Compare takes, undo, download or send a take to desktop AudioLab before closing the page. Takes and their Google editing state stay in this tab until you clear them, change the selection or leave the page.
+
 ### Optional Cloud Audio
 
 With [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) installed and loaded, the paid backend also offers **EnableFalAudio**. Leave **CustomBaseUrl** blank. The audio switch is off by default and works independently of fal image and video models. No local audio engine or running DAW is required.
