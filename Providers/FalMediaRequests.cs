@@ -56,7 +56,6 @@ public sealed partial class FalRequestBuilder
         if (!model.SupportsInitImage) return;
 
         AddReferenceUrls(input, body, "image_urls", "video_urls", "audio_urls");
-        AddSeedAndNegative(input, body, negative: false);
         string task = input.Get(Seed26Task, "reference");
         body["task"] = task;
         bool videoRequired = task is "editing" or "extension";
@@ -72,7 +71,6 @@ public sealed partial class FalRequestBuilder
     {
         PutInt(input, body, "duration", Pix7Duration);
         Put(input, body, "resolution", Pix7Resolution);
-        AddSeedAndNegative(input, body, negative: false);
         if (input.TryGet(GenerateAudioParam_FalVideo, out bool audio)) body["generate_audio_switch"] = audio;
         if (!model.SupportsInitImage)
         {

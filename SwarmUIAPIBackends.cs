@@ -16,34 +16,28 @@ public static class APIBackendsPermissions
     public static readonly PermInfo PermUseIdeogram = Permissions.Register(new("use_ideogram", "Use Ideogram API", "Allows using Ideogram's API for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseBlackForest = Permissions.Register(new("use_blackforest", "Use Black Forest Labs API", "Allows using Black Forest Labs' Flux model APIs for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermUseGrok = Permissions.Register(new("use_grok", "Use Grok API", "Allows using Grok's API for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
-    public static readonly PermInfo PermUseGoogleImagen = Permissions.Register(new("use_google_api", "Use Google API", "Use Google image and video models, and Lyria with separate cloud audio permission.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
-    public static readonly PermInfo PermUseFal = Permissions.Register(new("use_fal_api", "Use Fal.ai API", "Allows using Fal.ai's 600+ models for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
-    public static readonly PermInfo PermUseCloudAudio = Permissions.Register(new("use_api_cloud_audio", "Use paid cloud audio", "Generate audio with paid providers using your own key.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
+    public static readonly PermInfo PermUseGoogleImagen = Permissions.Register(new("use_google_api", "Use Google API", "Allows using Google's Gemini image generation models for image generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
+    public static readonly PermInfo PermUseFal = Permissions.Register(new("use_fal_api", "Use Fal.ai API", "Allows using Fal.ai models for image and video generation.", PermissionDefault.POWERUSERS, APIBackendsPermGroup));
     public static readonly PermInfo PermViewCapabilities = Permissions.Register(new("view_api_model_capabilities", "View API Model Capabilities", "Allows reading the API model capability map that drives parameter visibility.", PermissionDefault.GUEST, APIBackendsPermGroup));
 }
 
 public class SwarmUIAPIBackends : Extension
 {
-    public static T2IParamGroup OpenAIParamGroup;
-    public static T2IParamGroup GPTImage1Group;
-    public static T2IParamGroup GrokParamGroup;
-    public static T2IParamGroup Grok2ImageGroup;
-    public static T2IParamGroup GoogleParamGroup;
+    public static T2IParamGroup GPTImageGroup;
+    public static T2IParamGroup GrokImageGroup;
     public static T2IParamGroup GoogleImagenGroup;
-    public static T2IParamGroup IdeogramParamGroup;
     public static T2IParamGroup IdeogramGeneralGroup;
     public static T2IParamGroup IdeogramAdvancedGroup;
-    public static T2IParamGroup BlackForestGroup;
     public static T2IParamGroup BlackForestGeneralGroup;
     public static T2IParamGroup BlackForestAdvancedGroup;
 
     public static T2IRegisteredParam<string> SizeParam_GPTImage2;
 
-    public static T2IRegisteredParam<string> QualityParam_GPTImage1, ComplexityParam_GPTImage;
-    public static T2IRegisteredParam<string> BackgroundParam_GPTImage1;
-    public static T2IRegisteredParam<string> ModerationParam_GPTImage1;
-    public static T2IRegisteredParam<string> OutputFormatParam_GPTImage1;
-    public static T2IRegisteredParam<int> OutputCompressionParam_GPTImage1;
+    public static T2IRegisteredParam<string> QualityParam_GPTImage, ComplexityParam_GPTImage;
+    public static T2IRegisteredParam<string> BackgroundParam_GPTImage;
+    public static T2IRegisteredParam<string> ModerationParam_GPTImage;
+    public static T2IRegisteredParam<string> OutputFormatParam_GPTImage;
+    public static T2IRegisteredParam<int> OutputCompressionParam_GPTImage;
 
     public static T2IRegisteredParam<string> StyleParam_Ideogram;
     public static T2IRegisteredParam<string> MagicPromptParam_Ideogram;
@@ -58,11 +52,7 @@ public class SwarmUIAPIBackends : Extension
 
     public static T2IRegisteredParam<string> ColorPaletteParam_Ideogram;
     public static T2IRegisteredParam<string> AspectRatioParam_Ideogram;
-    public static T2IRegisteredParam<string> StyleTypeParam_Ideogram => StyleParam_Ideogram;
-    public static T2IRegisteredParam<string> NegativePromptParam_Ideogram => T2IParamTypes.NegativePrompt;
     public static T2IRegisteredParam<double> ImageWeightParam_Ideogram;
-    public static T2IRegisteredParam<Image> InitImageParam_Ideogram => T2IParamTypes.InitImage;
-    public static T2IRegisteredParam<Image> MaskImageParam_Ideogram => T2IParamTypes.MaskImage;
 
     public static T2IRegisteredParam<double> GuidanceParam_BlackForest;
     public static T2IRegisteredParam<int> SafetyParam_BlackForest;
@@ -70,15 +60,8 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> OutputFormatParam_BlackForest;
     public static T2IRegisteredParam<bool> RawModeParam_BlackForest;
     public static T2IRegisteredParam<double> ImagePromptStrengthParam_BlackForest;
-    public static T2IRegisteredParam<int> WidthParam_BlackForest => T2IParamTypes.Width;
-    public static T2IRegisteredParam<int> HeightParam_BlackForest => T2IParamTypes.Height;
-    public static T2IRegisteredParam<string> AspectRatioParam_BlackForest => T2IParamTypes.AspectRatio;
-    public static T2IRegisteredParam<bool> PromptUpsampling_BlackForest => PromptEnhanceParam_BlackForest;
     public static T2IRegisteredParam<bool> PromptUpsamplingParam_Flux2;
     public static T2IRegisteredParam<double> GuidanceParam_Flux2Flex;
-    public static T2IRegisteredParam<int> SafetyTolerance_BlackForest => SafetyParam_BlackForest;
-    public static T2IRegisteredParam<long> SeedParam_BlackForest => T2IParamTypes.Seed;
-    public static T2IRegisteredParam<int> StepsParam_BlackForest => T2IParamTypes.Steps;
 
     public static T2IRegisteredParam<string> AspectRatioParam_Grok;
     public static T2IRegisteredParam<string> ResolutionParam_Grok;
@@ -90,9 +73,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> ImageSizeParam_GoogleGemini3;
 
     public static T2IRegisteredParam<string> ImageSizeParam_Fal;
-    public static T2IRegisteredParam<long> SeedParam_Fal => T2IParamTypes.Seed;
-    public static T2IRegisteredParam<double> GuidanceScaleParam_Fal => T2IParamTypes.CFGScale;
-    public static T2IRegisteredParam<int> NumInferenceStepsParam_Fal => T2IParamTypes.Steps;
     public static T2IRegisteredParam<string> OutputFormatParam_Fal;
     public static T2IRegisteredParam<bool> SafetyCheckerParam_Fal;
 
@@ -100,14 +80,11 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> ResolutionParam_FalImage;
     public static T2IRegisteredParam<string> OutputFormatParam_FalAspect;
 
-    // Fal.ai Negative Prompt — aliased to core NegativePrompt (same as SeedParam_Fal => T2IParamTypes.Seed)
-    public static T2IRegisteredParam<string> NegativePromptParam_FalImage => T2IParamTypes.NegativePrompt;
-
     public static T2IRegisteredParam<string> StyleParam_Recraft;
 
     public static T2IRegisteredParam<string> DurationParam_FalVideo;
     public static T2IRegisteredParam<string> AspectRatioParam_FalVideo;
-    public static T2IRegisteredParam<string> ResolutionParam_FalVideo;
+    public static T2IRegisteredParam<string> ResolutionParam_FalVideo, ResolutionParam_FalGrok720;
     public static T2IRegisteredParam<bool> GenerateAudioParam_FalVideo;
     public static T2IRegisteredParam<string> NegativePromptParam_FalVideo;
 
@@ -128,11 +105,6 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> AspectRatioParam_Seedance2;
     public static T2IRegisteredParam<string> ResolutionParam_Seedance2;
     public static T2IRegisteredParam<bool> GenerateAudioParam_Seedance2;
-
-    public static T2IRegisteredParam<string> DurationParam_Seedance1;
-    public static T2IRegisteredParam<string> AspectRatioParam_Seedance1;
-    public static T2IRegisteredParam<string> ResolutionParam_Seedance1;
-    public static T2IRegisteredParam<bool> CameraFixedParam_Seedance1;
 
     // Per-family video enums. GetValues receives a Session, not the selected model, so a single shared param
     // cannot narrow its list per model - each family that has a distinct enum needs its own param.
@@ -198,49 +170,22 @@ public class SwarmUIAPIBackends : Extension
     public static T2IRegisteredParam<string> RefVideoUrlsParam;
     public static T2IRegisteredParam<string> RefAudioUrlsParam;
 
-    /// <summary>Check after all OnInit handlers ran. A loaded extension alone can have failed to initialize.</summary>
-    private static bool AudioLabLoaded => Program.Extensions.Extensions.Any(extension =>
-        extension.GetType().FullName == "Hartsy.Extensions.AudioLab.AudioLab");
-
-    internal static bool AudioLabAvailable => AudioLabLoaded
-        && Program.Backends.BackendTypes.ContainsKey("audio-backend")
-        && Program.T2IModelSets.ContainsKey("Audio");
-
-    public override void OnPreLaunch()
-    {
-        if (!AudioLabAvailable)
-        {
-            Newtonsoft.Json.Linq.JToken settings = Program.Backends.BackendTypes["dynamic_api_backend"].NetDescription["settings"];
-            foreach (string name in new[] { nameof(DynamicAPIBackend.DynamicAPISettings.EnableFalAudio), nameof(DynamicAPIBackend.DynamicAPISettings.EnableLyria) })
-            {
-                settings.FirstOrDefault(field => string.Equals((string)field["name"], name, StringComparison.OrdinalIgnoreCase))?.Remove();
-            }
-        }
-    }
-
     public override void OnPreInit()
     {
         ScriptFiles.Add("Assets/api-backends.js");
-        ScriptFiles.Add("Assets/fal-assets.js");
-        ScriptFiles.Add("Assets/lyria-edit.js");
     }
 
     public override void OnInit()
     {
-        OpenAIParamGroup = new("OpenAI API", Toggles: false, Open: true, OrderPriority: 10);
-        GPTImage1Group = new("GPT Image 1 Settings", Toggles: false, Open: true, OrderPriority: 12, Description: "Able to generate images with stronger instruction following, contextual awareness, and world knowledge.");
+        GPTImageGroup = new("GPT Image Settings", Toggles: false, Open: true, OrderPriority: 12, Description: "Settings for GPT Image generation and editing.");
 
-        IdeogramParamGroup = new("Ideogram API", Toggles: false, Open: true, OrderPriority: 20);
         IdeogramGeneralGroup = new("Ideogram Basic Settings", Toggles: false, Open: true, OrderPriority: 20, Description: "Core parameters for Ideogram image generation.");
         IdeogramAdvancedGroup = new("Ideogram Advanced Settings", Toggles: true, Open: false, OrderPriority: 21, Description: "Additional options for fine-tuning Ideogram generations.");
 
-        GrokParamGroup = new("Grok API", Toggles: false, Open: true, OrderPriority: 30, Description: "API access to Grok's image generation models.");
-        Grok2ImageGroup = new("Grok Image Settings", Toggles: false, Open: true, OrderPriority: 37, Description: "Parameters for Grok image generation and editing.");
+        GrokImageGroup = new("Grok Image Settings", Toggles: false, Open: true, OrderPriority: 37, Description: "Parameters for Grok image generation and editing.");
 
-        GoogleParamGroup = new("Google API", Toggles: false, Open: true, OrderPriority: 35, Description: "API access to Google's image generation models.");
         GoogleImagenGroup = new("Google Image Settings", Toggles: false, Open: true, OrderPriority: 35, Description: "Parameters for Google Gemini image generation.");
 
-        BlackForestGroup = new("Black Forest Labs API", Toggles: false, Open: true, OrderPriority: 40, Description: "API access to Black Forest Labs' high quality Flux image generation models.");
         BlackForestGeneralGroup = new("Flux Core Settings", Toggles: false, Open: true, OrderPriority: 40, Description: "Core parameters for Flux image generation.\nFlux models excel at high-quality image generation with strong artistic control.");
         BlackForestAdvancedGroup = new("Flux Advanced Settings", Toggles: true, Open: false, OrderPriority: 41, Description: "Additional options for fine-tuning Flux generations and output processing.");
 
@@ -250,7 +195,7 @@ public class SwarmUIAPIBackends : Extension
             GetValues: _ => ["auto///Auto (Recommended)", "1024x1024///Square (1K)", "1536x1024///Landscape (1.5K)", "1024x1536///Portrait (1.5K)", "2048x2048///Square (2K)", "2048x1152///Wide Landscape (2K)", "1152x2048///Tall Portrait (2K)"],
             OrderPriority: -10, Group: T2IParamTypes.GroupResolution, FeatureFlag: "gpt-image-2_params"));
 
-        QualityParam_GPTImage1 = T2IParamTypes.Register<string>(new("Quality",
+        QualityParam_GPTImage = T2IParamTypes.Register<string>(new("Quality",
             "Controls the quality of the generated image.\n" +
             "'Auto' - Automatically selects the best quality for the given model\n" +
             "'High' - Highest quality with maximum detail and clarity\n" +
@@ -259,46 +204,46 @@ public class SwarmUIAPIBackends : Extension
             "'Extra High' and 'Max' are only available on GPT Image 2.5 models; other models use High instead.\n" +
             "Higher quality levels may increase generation time and cost.",
             "auto", GetValues: _ => ["auto///Auto (Recommended)", "max///Max (2.5 only)", "xhigh///Extra High (2.5 only)", "high///High Quality", "medium///Medium Quality", "low///Low Quality"],
-            OrderPriority: -8, Group: GPTImage1Group, FeatureFlag: "gpt_image_params"));
+            OrderPriority: -8, Group: GPTImageGroup, FeatureFlag: "gpt_image_params"));
 
         ComplexityParam_GPTImage = T2IParamTypes.Register<string>(new("Image Complexity",
             "How much detail the model puts into the image (GPT Image 2.5 and 2.6). 'Model Default' leaves it to OpenAI.",
             "", GetValues: _ => ["///Model Default", "low///Low", "medium///Medium", "high///High"],
-            OrderPriority: -9, Group: GPTImage1Group, FeatureFlag: "openai_complexity"));
+            OrderPriority: -9, Group: GPTImageGroup, FeatureFlag: "openai_complexity"));
 
-        BackgroundParam_GPTImage1 = T2IParamTypes.Register<string>(new("Background",
+        BackgroundParam_GPTImage = T2IParamTypes.Register<string>(new("Background",
             "Controls the background transparency of the generated image.\n" +
             "'Auto' - Automatically determines the best background for the image\n" +
             "'Transparent' - Creates a transparent background (requires PNG or WebP format)\n" +
             "'Opaque' - Creates a solid background with no transparency\n" +
             "Note: Transparent backgrounds require PNG or WebP output format.",
             "auto", GetValues: _ => ["auto///Auto (Recommended)", "transparent///Transparent", "opaque///Opaque"],
-            OrderPriority: -7, Group: GPTImage1Group, FeatureFlag: "gpt_image_params"));
+            OrderPriority: -7, Group: GPTImageGroup, FeatureFlag: "gpt_image_params"));
 
-        ModerationParam_GPTImage1 = T2IParamTypes.Register<string>(new("Content Moderation",
+        ModerationParam_GPTImage = T2IParamTypes.Register<string>(new("Content Moderation",
             "Controls the content moderation level for generated images.\n" +
             "'Auto' - Uses default moderation settings\n" +
             "'Low' - Less restrictive content filtering (use with caution)\n" +
             "Auto setting provides balanced content safety.",
             "auto", GetValues: _ => ["auto///Auto (Recommended)", "low///Low Filtering"],
-            OrderPriority: -6, Group: GPTImage1Group, FeatureFlag: "gpt_image_params"));
+            OrderPriority: -6, Group: GPTImageGroup, FeatureFlag: "gpt_image_params"));
 
-        OutputFormatParam_GPTImage1 = T2IParamTypes.Register<string>(new("Image Output Format",
+        OutputFormatParam_GPTImage = T2IParamTypes.Register<string>(new("Image Output Format",
             "The format for the generated image.\n" +
             "'PNG' - Lossless format, supports transparency\n" +
             "'JPEG' - Compressed format, smaller file size\n" +
             "'WebP' - Modern format, good compression and transparency support\n" +
             "PNG is recommended for images with transparency.",
             "png", GetValues: _ => ["png///PNG (Lossless)", "jpeg///JPEG (Compressed)", "webp///WebP (Modern)"],
-            OrderPriority: -5, Group: GPTImage1Group, FeatureFlag: "gpt_image_params"));
+            OrderPriority: -5, Group: GPTImageGroup, FeatureFlag: "gpt_image_params"));
 
-        OutputCompressionParam_GPTImage1 = T2IParamTypes.Register<int>(new("Output Compression",
+        OutputCompressionParam_GPTImage = T2IParamTypes.Register<int>(new("Output Compression",
             "The compression level (0-100%) for JPEG and WebP formats.\n" +
             "Higher values mean better quality but larger file sizes.\n" +
             "Only applies to JPEG and WebP output formats.\n" +
             "Default is 100% (maximum quality).",
             "100", Min: 0, Max: 100, ViewType: ParamViewType.SLIDER,
-            OrderPriority: -4, Group: GPTImage1Group, FeatureFlag: "gpt_image_params"));
+            OrderPriority: -4, Group: GPTImageGroup, FeatureFlag: "gpt_image_params"));
 
         StyleParam_Ideogram = T2IParamTypes.Register<string>(new("Generation Style",
             "Determines the artistic approach for image creation (V2+ models only):\n" +
@@ -466,14 +411,14 @@ public class SwarmUIAPIBackends : Extension
                 "2:1///Wide (2:1)", "1:2///Tall (1:2)",
                 "21:9///Ultrawide (21:9)", "5:2///Wide Banner (5:2)"
             ],
-            OrderPriority: -10, Group: Grok2ImageGroup, FeatureFlag: "grok_2_image_params"));
+            OrderPriority: -10, Group: GrokImageGroup, FeatureFlag: "grok_image_params"));
 
         ResolutionParam_Grok = T2IParamTypes.Register<string>(new("Grok Output Resolution",
             "Controls the output resolution of the generated image.\n" +
             "'1k' - ~1024px on the longest side\n" +
             "'2k' - ~2048px on the longest side (higher quality, slower)",
             "1k", GetValues: _ => ["1k///1K (~1024px)", "2k///2K (~2048px)"],
-            OrderPriority: -9, Group: Grok2ImageGroup, FeatureFlag: "grok_2_image_params"));
+            OrderPriority: -9, Group: GrokImageGroup, FeatureFlag: "grok_image_params"));
 
         DurationParam_GrokVideo = T2IParamTypes.Register<string>(new("Grok Video Duration",
             "Length of the generated video, 1 to 15 seconds.", "8",
@@ -550,9 +495,6 @@ public class SwarmUIAPIBackends : Extension
                 "landscape_16_9///Landscape 16:9"
             ],
             OrderPriority: -10, Group: T2IParamTypes.GroupResolution, FeatureFlag: "fal_img_size"));
-
-        // GuidanceScaleParam_Fal => T2IParamTypes.CFGScale (aliased, no registration needed)
-        // NumInferenceStepsParam_Fal => T2IParamTypes.Steps (aliased, no registration needed)
 
         SafetyCheckerParam_Fal = T2IParamTypes.Register<bool>(new("Safety Checker",
             "Enable or disable the NSFW safety checker.\n" +
@@ -635,12 +577,12 @@ public class SwarmUIAPIBackends : Extension
         AspectRatioParam_FalVideo = T2IParamTypes.Register<string>(new("Video Aspect Ratio",
             "Aspect ratio for the generated video.",
             "16:9", GetValues: _ => ["16:9///Widescreen (16:9)", "9:16///Portrait (9:16)", "1:1///Square (1:1)"],
-            OrderPriority: -9, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_video_params"));
+            OrderPriority: -9, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_grok_aspect"));
 
-        ResolutionParam_FalVideo = T2IParamTypes.Register<string>(new("Video Output Resolution",
-            "Resolution of the generated video.",
-            "720p", GetValues: _ => ["480p///480p (Fast)", "720p///720p (Standard)", "1080p///1080p (HD)"],
-            OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_video_params"));
+        ResolutionParam_FalVideo = VideoChoice("Video Output Resolution", "Resolution of the generated video.",
+            "720p", ["480p", "720p", "1080p"], "fal_grok_hd", -8);
+        ResolutionParam_FalGrok720 = VideoChoice("Grok Output Video Resolution", "Resolution of the generated video.",
+            "720p", ["480p", "720p"], "fal_grok_720", -8);
 
         // Audio and negative prompt carry no per-model enum, so they stay shared and are gated on their own
         // capability flags - only models whose fal schema actually accepts them will show them.
@@ -858,53 +800,6 @@ public class SwarmUIAPIBackends : Extension
             "Seedance 2.0 supports native audio generation including lip-synced speech.",
             "true",
             OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_seedance2_video_params"));
-
-        DurationParam_Seedance1 = T2IParamTypes.Register<string>(new("Seedance One Video Duration",
-            "Length of the generated video in seconds.\n" +
-            "Seedance 1.0 supports 2-12 second videos.",
-            "5", GetValues: _ => [
-                "2///2 seconds",
-                "3///3 seconds",
-                "4///4 seconds",
-                "5///5 seconds (Default)",
-                "6///6 seconds",
-                "7///7 seconds",
-                "8///8 seconds",
-                "9///9 seconds",
-                "10///10 seconds",
-                "11///11 seconds",
-                "12///12 seconds"
-            ],
-            OrderPriority: -10, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_seedance1_video_params"));
-
-        AspectRatioParam_Seedance1 = T2IParamTypes.Register<string>(new("Seedance One Video Aspect Ratio",
-            "Aspect ratio for the generated video.\n" +
-            "Seedance 1.0 supports multiple aspect ratios.",
-            "16:9", GetValues: _ => [
-                "21:9///Ultra-wide (21:9)",
-                "16:9///Widescreen (16:9, Default)",
-                "4:3///Standard (4:3)",
-                "1:1///Square (1:1)",
-                "3:4///Portrait (3:4)",
-                "9:16///Tall Portrait (9:16)"
-            ],
-            OrderPriority: -9, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_seedance1_video_params"));
-
-        ResolutionParam_Seedance1 = T2IParamTypes.Register<string>(new("Seedance One Video Resolution",
-            "Resolution of the generated video.\n" +
-            "Seedance 1.0 supports 480p, 720p, and 1080p.",
-            "1080p", GetValues: _ => [
-                "480p///480p (Fast)",
-                "720p///720p (Standard)",
-                "1080p///1080p (HD, Default)"
-            ],
-            OrderPriority: -8, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_seedance1_video_params"));
-
-        CameraFixedParam_Seedance1 = T2IParamTypes.Register<bool>(new("Seedance One Camera Fixed",
-            "Whether to fix the camera position during video generation.\n" +
-            "When enabled, the camera stays stationary.",
-            "false",
-            OrderPriority: -7, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_seedance1_video_params"));
 
         DurationParam_Wan25 = T2IParamTypes.Register<string>(new("Wan TwoFive Video Duration",
             "Length of the generated video. Wan 2.5 supports 5 or 10 seconds.", "5",
@@ -1205,21 +1100,7 @@ public class SwarmUIAPIBackends : Extension
             "Requires at least one reference image or video alongside it.",
             "", OrderPriority: -4, Group: T2IParamTypes.GroupText2Video, FeatureFlag: "fal_ref_audio"));
 
-
-
-        if (AudioLabLoaded)
-        {
-            FalAudio.Register();
-        }
-        RegisterFeatureFlags();
         Program.Backends.RegisterBackendType<DynamicAPIBackend>("dynamic_api_backend", "3rd Party Paid API Backends", "Generate images using various API services (OpenAI, Ideogram, Black Forest Labs, Grok, Google, Fal.ai)", true);
-        // All key types must be added to the accepted list first
-        string[] keyTypes = ["openai_api", "bfl_api", "ideogram_api", "grok_api", "google_api", "fal_api"];
-        foreach (string keyType in keyTypes)
-        {
-            BasicAPIFeatures.AcceptedAPIKeyTypes.Add(keyType);
-        }
-        _ = APIProviderRegistry.Instance;
         WebAPI.APIBackendsAPI.Register();
         // A model declaring a family nothing knows about would silently lose all its params, so fail loudly at startup.
         List<string> unknown = ModelCapabilities.UnknownFamilies(APIProviderRegistry.Instance.ModelsByFullName.Values);
@@ -1232,12 +1113,13 @@ public class SwarmUIAPIBackends : Extension
         RegisterApiKeyIfNeeded("ideogram_api", "ideogram", "Ideogram", "https://developer.ideogram.ai/ideogram-api/api-setup", new HtmlString("To use Ideogram in SwarmUI (via Hartsy extensions), you must set your Ideogram API key."));
         RegisterApiKeyIfNeeded("grok_api", "grok", "Grok", "https://accounts.x.ai/sign-up?redirect=grok-com", new HtmlString("To use Grok in SwarmUI (via Hartsy extensions), you must set your Grok API key."));
         RegisterApiKeyIfNeeded("google_api", "google", "Google (Gemini)", "https://ai.google.dev/gemini-api/docs/api-key", new HtmlString("To use Google models in SwarmUI (via Hartsy extensions), you must set your Google API key."));
-        RegisterApiKeyIfNeeded("fal_api", "fal", "Fal.ai (600+ Models)", "https://fal.ai/dashboard/keys", new HtmlString("To use Fal.ai models in SwarmUI (via Hartsy extensions), you must set your Fal.ai API key."));
-        Logs.Init("Hartsy's APIBackends extension V1.1 has successfully started.");
+        RegisterApiKeyIfNeeded("fal_api", "fal", "Fal.ai", "https://fal.ai/dashboard/keys", new HtmlString("To use Fal.ai models in SwarmUI (via Hartsy extensions), you must set your Fal.ai API key."));
+        Logs.Init("API Backends initialized.");
     }
 
     private static void RegisterApiKeyIfNeeded(string keyType, string jsPrefix, string title, string createLink, HtmlString infoHtml)
     {
+        BasicAPIFeatures.AcceptedAPIKeyTypes.Add(keyType);
         try
         {
             if (!UserUpstreamApiKeys.KeysByType.ContainsKey(keyType))
@@ -1254,53 +1136,5 @@ public class SwarmUIAPIBackends : Extension
         {
             Logs.Warning($"Failed to register API key type '{keyType}': {ex.Message}");
         }
-    }
-
-    private static void RegisterFeatureFlags()
-    {
-        string[] providerFlags = ["openai_api", "ideogram_api", "bfl_api", "grok_api", "google_api", "fal_api"];
-
-        string[] modelFlags = [
-            "flux_2_flex_params", "bfl_flux2_upsample", "bfl_flex_guidance", "gpt_image_params", "openai_image_size", "openai_complexity",
-            "ideogram_v1_params", "ideogram_v2_params", "ideogram_v3_params", "ideogram_v4_params", "ideogram_v46_params", "ideogram_copyright", "ideogram_aspect", "ideogram_style",
-            "flux_ultra_params", "flux_pro_params", "flux_dev_params",
-            "flux_kontext_pro_params", "flux_kontext_max_params", "flux_2_max_params", "flux_2_pro_params",
-            "flux_2_klein_params", "bfl_prompt_enhance",
-            "grok_2_image_params", "grok_video_params", "grok_video_720", "grok_video_15", "grok_video_edit_params", "grok_video_extend_params", "google_gemini_params", "google_gemini3_params", "google_nb3_params", "google_aspect",
-            "fal_t2i_params", "fal_i2i_params", "fal_video_params", "fal_utility_params",
-            "fal_aspect_image", "fal_resolution_image", "fal_recraft_params",
-            "fal_kling_video_params", "fal_kling_audio", "fal_kling_negative", "fal_veo_video_params",
-            "fal_minimax_video_params",
-            "fal_seedance2_video_params", "fal_seedance1_video_params", "fal_seedance_ref_params",
-            "fal_utility_video_params",
-            "fal_video_audio", "fal_video_negative",
-            "fal_wan22_params", "fal_pixverse_params", "fal_ltx2_params", "fal_ltx13b_params",
-            "fal_vidu_params",
-            "fal_wan25_params", "fal_wan26_params", "fal_wan27_params", "fal_wan27ref_params",
-            "fal_wan27_aspect", "fal_wan2x_resolution", "fal_wan_audio", "fal_prompt_expansion",
-            "fal_wan_multishot", "fal_end_image_url", "fal_kling_turbo_params", "fal_seedance25_params", "fal_seedance2_duration",
-            "fal_ref_images", "fal_ref_videos", "fal_ref_audio",
-            "fal_h3_params", "fal_h3_aspect", "fal_h3_ref_aspect", "fal_flux3_params", "bfl_flux3_params",
-            "fal_wan3_params", "fal_vidu4_params", "fal_pixverse6_params", "fal_pixverse6_aspect",
-            "fal_ltx25pro_params", "fal_ltx25fast_params", "fal_ltx25_aspect", "fal_ltx25_fps",
-            "fal_luma32_params", "fal_luma32_extras", "fal_kand6_aspect", "fal_h3max_params", "fal_omni_params",
-            "fal_img_common", "fal_img_safety", "fal_img_format", "fal_aspect_format", "fal_img_size", "fal_img_steps",
-            "fal_krea3_params", "fal_mai_params", "fal_uni1_params", "fal_uni1_t2i", "fal_fibo2_resolution", "fal_vidu4_aspect", "fal_flux2_params", "fal_nb2_params",
-            "fal_flux2_edit_params",
-            "fal_kling45", "fal_kling45_aspect", "fal_kling45_draft", "fal_seed26", "fal_seed26_task", "fal_seed26_aspect",
-            "fal_seed26_standard", "fal_seed26_flash", "fal_pix7", "fal_pix7_aspect", "fal_pix7_ref_aspect",
-            "fal_muse2", "fal_muse2_aspect", "fal_muse2_auto", "fal_muse2_image"
-        ];
-
-        string[] incompatibleFlags = [
-            "sampling", "zero_negative", "refiners", "controlnet", "variation_seed",
-            "video", "autowebui", "comfyui", "frameinterps", "ipadapter", "sdxl",
-            "dynamic_thresholding", "cascade", "sd3", "flux-dev", "seamless",
-            "freeu", "teacache", "text2video", "yolov8", "aitemplate", "sdcpp"
-        ];
-
-        foreach (string flag in providerFlags) T2IEngine.DisregardedFeatureFlags.Add(flag);
-        foreach (string flag in modelFlags) T2IEngine.DisregardedFeatureFlags.Add(flag);
-        foreach (string flag in incompatibleFlags) T2IEngine.DisregardedFeatureFlags.Add(flag);
     }
 }

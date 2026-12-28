@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using SwarmUI.Media;
 using SwarmUI.Text2Image;
 using SwarmUI.Utils;
 
@@ -15,9 +16,7 @@ public static class ModelFactory
     {
         string fullName = model.GetFullName(provider.ModelPrefix);
         string previewImage = LoadPreviewImage(model.PreviewImagePath);
-        T2IModelClass modelClass = model.Modality == ModelModality.Audio
-            ? GetOrCreateModelClass("api_cloud_audio", "Cloud Audio")
-            : GetOrCreateModelClass(provider.ModelClassId, provider.ModelClassName);
+        T2IModelClass modelClass = GetOrCreateModelClass(provider.ModelClassId, provider.ModelClassName);
         List<string> allTags = [provider.Id, provider.Name.ToLowerInvariant(), .. model.Tags];
         if (!string.IsNullOrEmpty(model.FeatureFlag))
         {
@@ -59,7 +58,6 @@ public static class ModelFactory
         {
             string fullName = modelDef.GetFullName(provider.ModelPrefix);
             models[fullName] = Create(modelDef, provider);
-            Logs.Debug($"[ModelFactory] Created model: {fullName}");
         }
         return models;
     }
@@ -77,10 +75,8 @@ public static class ModelFactory
                 CompatClass = compat,
                 StandardWidth = 1024,
                 StandardHeight = 1024,
-                // Claim ONLY this extension's own virtual models: a catch-all `=> true` here used to swallow
-                // any LOCAL checkpoint no earlier-registered class matched (a 7.7 GB ACE-Step file classified
-                // as "DALL-E"), which blocked later extensions' real header-based detectors entirely.
-                IsThisModelOfClass = (model, header) => model?.Name?.StartsWith("API Models/", StringComparison.Ordinal) == true
+                // Remote models carry an explicit architecture. Never classify local files.
+                IsThisModelOfClass = (model, header) => false
             };
             _modelClasses[id] = modelClass;
             T2IModelClassSorter.Register(modelClass);
@@ -100,22 +96,13 @@ public static class ModelFactory
         string fullPath = Path.Combine(ExtensionRoot, relativePath);
         if (!File.Exists(fullPath))
         {
-            Logs.Verbose($"[ModelFactory] Preview image not found, using placeholder: {fullPath}");
             return PlaceholderImage;
         }
         try
         {
-            byte[] imageBytes = File.ReadAllBytes(fullPath);
-            string extension = Path.GetExtension(relativePath).ToLowerInvariant();
-            string mimeType = extension switch
-            {
-                ".png" => "image/png",
-                ".jpg" or ".jpeg" => "image/jpeg",
-                ".gif" => "image/gif",
-                ".webp" => "image/webp",
-                _ => "image/png"
-            };
-            return $"data:{mimeType};base64,{Convert.ToBase64String(imageBytes)}";
+            string extension = Path.GetExtension(relativePath).TrimStart('.').ToLowerInvariant();
+            MediaType type = MediaType.GetByExtension(extension) ?? MediaType.ImagePng;
+            return new Image(File.ReadAllBytes(fullPath), type).AsDataString();
         }
         catch (Exception ex)
         {

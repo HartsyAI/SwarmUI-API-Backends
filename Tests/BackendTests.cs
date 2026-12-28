@@ -6,6 +6,7 @@ using SwarmUI.Accounts;
 using SwarmUI.Core;
 using SwarmUI.Backends;
 using SwarmUI.Text2Image;
+using SwarmUI.WebAPI;
 using Xunit;
 
 namespace Hartsy.Extensions.APIBackends.Tests;
@@ -18,13 +19,11 @@ public sealed class TestHost : IDisposable
     public TestHost()
     {
         Program.DataDir = folder.FullName;
-        Program.T2IModelSets["Stable-Diffusion"] = new();
+        Program.T2IModelSets["Stable-Diffusion"] = new() { ModelType = "Stable-Diffusion" };
         T2IParamTypes.RegisterDefaults();
         Program.Backends = new();
         Program.Sessions = new();
-        Program.Extensions.Extensions.Add(new AudioLab.AudioLab());
         new SwarmUIAPIBackends().OnInit();
-        Program.Extensions.Extensions.Clear();
         Program.Sessions.ApplyDefaultPermissions();
     }
 
@@ -53,6 +52,32 @@ public sealed partial class BackendTests : IClassFixture<TestHost>
                 Assert.Same(model, registry.ModelsByFullName[model.GetFullName(provider.ModelPrefix)]);
             }
         }
+    }
+
+    [Theory]
+    [InlineData("openai_api", "https://api.openai.com/v1/images/edits", "/v1/images/generations", "/v1/images/edits")]
+    [InlineData("grok_api", "https://api.x.ai/v1/videos/extensions", "", "/v1/videos/extensions")]
+    [InlineData("google_api", "https://generativelanguage.googleapis.com/v1beta/interactions", "/v1beta/models", "/v1beta/interactions")]
+    [InlineData("fal_api", "https://fal.run/fal-ai/flux/dev", "/", "/fal-ai/flux/dev")]
+    [InlineData("bfl_api", "https://api.bfl.ai/v1/flux-dev", "", "/v1/flux-dev")]
+    [InlineData("ideogram_api", "https://api.ideogram.ai/remix", "/generate", "/remix")]
+    public void CustomProviderKeepsAlternateRoutesOnProxy(string id, string endpoint, string suffix, string expected)
+    {
+        string defaultUrl = APIProviderRegistry.Instance.ProviderDefs[id].BaseUrl;
+        const string proxy = "http://localhost:7802/proxy";
+        Assert.Equal(endpoint, DynamicAPIBackend.ResolveEndpoint(defaultUrl, endpoint, ""));
+        Assert.Equal(proxy + expected, DynamicAPIBackend.ResolveEndpoint(defaultUrl, endpoint, proxy + suffix));
+    }
+
+    [Theory]
+    [InlineData("bfl_api", "polling_url", "http://localhost:7802/result")]
+    [InlineData("grok_api", "request_id", "local-job")]
+    public async Task InterruptStopsJobPolling(string id, string field, string value)
+    {
+        RequestConfig config = APIProviderRegistry.Instance.Providers[id].RequestConfig;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => config.ProcessResponse(
+            new JObject { [field] = value }, new Uri("http://localhost:7802/v1/videos/generations"),
+            "test-only", new CancellationToken(true)));
     }
 
     [Fact]
@@ -90,6 +115,39 @@ public sealed partial class BackendTests : IClassFixture<TestHost>
         DynamicAPIBackend backend = (DynamicAPIBackend)data.AbstractBackend;
         backend.AbstractBackendData = data;
         return backend;
+    }
+
+    [Fact]
+    public async Task RemoteModelsFollowEnabledBackendsAndSwarmMatching()
+    {
+        DynamicAPIBackend backend = Backend();
+        backend.Settings.EnableFal = true;
+        Program.Backends.AllBackends[42] = backend.AbstractBackendData;
+        const string name = "API Models/Fal/Ideogram/ideogram-v3-edit";
+        try
+        {
+            await backend.Init();
+            Assert.False((bool)ModelsAPI.InternalExtraModels("Stable-Diffusion")[name]["local"]);
+            Assert.False(Program.MainSDModels.Models.ContainsKey(name));
+            T2IModel model = Program.MainSDModels.GetModel(name);
+            Assert.Equal("fal_api", model.ModelClass.ID);
+            T2IParamInput input = new(null);
+            input.Set(T2IParamTypes.Model, model);
+            input.RequiredFlags.Add("fal_img_safety");
+            Assert.True(T2IEngine.BackendMatcherFor(input)(backend.BackendData));
+            input.RequiredFlags.Add("controlnet");
+            Assert.False(T2IEngine.BackendMatcherFor(input)(backend.BackendData));
+            backend.IsEnabled = false;
+            Assert.Null(Program.MainSDModels.GetModel(name));
+            backend.IsEnabled = true;
+            await backend.Shutdown();
+            Assert.Null(Program.MainSDModels.GetModel(name));
+            Assert.Empty(backend.SupportedFeatures);
+        }
+        finally
+        {
+            Program.Backends.AllBackends.TryRemove(42, out _);
+        }
     }
 
     [Fact]
@@ -147,36 +205,6 @@ public sealed partial class BackendTests : IClassFixture<TestHost>
         finally
         {
             await backend.Shutdown();
-        }
-    }
-
-    [Fact]
-    public void AudioRequiresLoadedExtensionAndBothRegistrations()
-    {
-        AudioLab.AudioLab extension = new();
-        BackendHandler.BackendType type = Program.Backends.BackendTypes["dynamic_api_backend"];
-        JObject description = (JObject)type.NetDescription.DeepClone();
-        try
-        {
-            Assert.False(SwarmUIAPIBackends.AudioLabAvailable);
-            Assert.Contains(description["settings"], field => string.Equals((string)field["name"], "EnableFalAudio", StringComparison.OrdinalIgnoreCase));
-            new SwarmUIAPIBackends().OnPreLaunch();
-            Assert.DoesNotContain(type.NetDescription["settings"], field => string.Equals((string)field["name"], "EnableFalAudio", StringComparison.OrdinalIgnoreCase));
-            Program.Extensions.Extensions.Add(extension);
-            Assert.False(SwarmUIAPIBackends.AudioLabAvailable);
-            Program.Backends.BackendTypes["audio-backend"] = type;
-            Assert.False(SwarmUIAPIBackends.AudioLabAvailable);
-            Program.T2IModelSets["Audio"] = new();
-            Assert.True(SwarmUIAPIBackends.AudioLabAvailable);
-            Program.Extensions.Extensions.Remove(extension);
-            Assert.False(SwarmUIAPIBackends.AudioLabAvailable);
-        }
-        finally
-        {
-            type.NetDescription["settings"] = description["settings"];
-            Program.Extensions.Extensions.Remove(extension);
-            Program.Backends.BackendTypes.Remove("audio-backend");
-            Program.T2IModelSets.Remove("Audio");
         }
     }
 }

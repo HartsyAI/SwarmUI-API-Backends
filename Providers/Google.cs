@@ -12,7 +12,6 @@ public sealed class GoogleProvider : IProviderSource
         .WithName("Google")
         .WithModelPrefix("Google")
         .WithBaseUrl("https://generativelanguage.googleapis.com/v1beta/models")
-        .WithAuthHeader("Bearer")
         .WithModelClass("google_api", "Google Gemini")
         .AddModels(Models)
         .Build();
@@ -30,6 +29,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithTags("gemini", "google", "nano-banana", "multimodal", "generative")
             .WithFeatureFlag("google_gemini_params")
             .WithFamily("image.google")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -43,6 +43,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithTags("gemini", "google", "nano-banana-2", "multimodal", "generative", "thinking", "4k")
             .WithFeatureFlag("google_gemini3_params")
             .WithFamily("image.google")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -56,6 +57,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithTags("gemini", "google", "nano-banana-2-lite", "multimodal", "generative", "thinking")
             .WithFeatureFlag("google_gemini3_params")
             .WithFamily("image.google")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -69,6 +71,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithTags("gemini", "google", "nano-banana-2.1", "multimodal", "generative", "thinking", "4k")
             .WithFeatureFlag("google_gemini3_params")
             .WithFamily("image.google")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()
@@ -82,6 +85,7 @@ public sealed class GoogleProvider : IProviderSource
             .WithTags("gemini", "google", "nano-banana-pro", "multimodal", "generative", "thinking", "4k", "professional")
             .WithFeatureFlag("google_gemini3_params")
             .WithFamily("image.google")
+            .WithInitImage()
             .Build(),
 
         ModelDefinitionBuilder.Create()

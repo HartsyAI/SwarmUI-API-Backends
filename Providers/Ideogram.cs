@@ -12,7 +12,6 @@ public sealed class IdeogramProvider : IProviderSource
         .WithName("Ideogram")
         .WithModelPrefix("Ideogram")
         .WithBaseUrl("https://api.ideogram.ai/generate")
-        .WithAuthHeader("Bearer", "Api-Key")
         .WithModelClass("ideogram_api", "Ideogram")
         .AddModels(Models)
         .Build();

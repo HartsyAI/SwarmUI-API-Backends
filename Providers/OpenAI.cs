@@ -11,7 +11,6 @@ public sealed class OpenAIProvider : IProviderSource
         .WithName("OpenAI")
         .WithModelPrefix("OpenAI")
         .WithBaseUrl("https://api.openai.com/v1/images/generations")
-        .WithAuthHeader("Bearer")
         .WithModelClass("openai_api", "GPT Image")
         .AddModels(Models)
         .Build();
@@ -24,7 +23,6 @@ public sealed class OpenAIProvider : IProviderSource
             .WithDescription("Photorealistic image generation with precise text rendering and up to 2K resolution. Deprecated by OpenAI: shuts down Feb 10, 2027; use GPT Image 2.6.")
             .WithAuthor("OpenAI")
             .WithDimensions(1024, 1024)
-            .WithPreviewImage("Images/ModelPreviews/OpenAI/gpt-image-2.png")
             .WithDate("2026")
             .WithUsageHint("Deprecated, shuts down Feb 10, 2027. Prefer GPT Image 2.6 Sunburst or Flare")
             .WithTags("gpt-image", "high-quality", "text-accurate", "photorealistic")

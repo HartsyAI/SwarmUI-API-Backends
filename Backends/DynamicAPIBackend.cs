@@ -5,7 +5,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading.Tasks;
 using FreneticUtilities.FreneticDataSyntax;
-using FreneticUtilities.FreneticExtensions;
 using Hartsy.Extensions.APIBackends.Models;
 using Hartsy.Extensions.APIBackends.Providers;
 using Newtonsoft.Json.Linq;
@@ -21,31 +20,30 @@ namespace Hartsy.Extensions.APIBackends.Backends;
 
 public class DynamicAPIBackend : APIAbstractBackend
 {
-    internal HttpClient AudioClient = FalAudio.Client;
-
     static DynamicAPIBackend()
     {
         ModelsAPI.ExtraModelProviders["dynamic_api_backends"] = GetApiModels;
     }
 
+    /// <summary>Swarm resolves remote models through this provider for listing, selection and generation.</summary>
     private static Dictionary<string, JObject> GetApiModels(string subtype)
     {
-        IEnumerable<DynamicAPIBackend> apiBackends = Program.Backends.RunningBackendsOfType<DynamicAPIBackend>().Where(b => b.RemoteModels != null);
-        if (subtype is "Stable-Diffusion" || string.IsNullOrEmpty(subtype))
+        Dictionary<string, JObject> result = [];
+        if (subtype == "Stable-Diffusion")
         {
-            IEnumerable<Dictionary<string, JObject>> modelSets = apiBackends.Select(b => b.RemoteModels.GetValueOrDefault("Stable-Diffusion")).Where(m => m != null);
-            Dictionary<string, JObject> result = [];
-            foreach (Dictionary<string, JObject> modelSet in modelSets)
+            foreach (DynamicAPIBackend backend in Program.Backends.RunningBackendsOfType<DynamicAPIBackend>())
             {
-                foreach (KeyValuePair<string, JObject> kvp in modelSet)
+                if (!backend.IsEnabled)
                 {
-                    result[kvp.Key] = kvp.Value;
+                    continue;
+                }
+                foreach ((string name, JObject model) in backend.RegisteredApiModels)
+                {
+                    result.TryAdd(name, model);
                 }
             }
-            Logs.Verbose($"[DynamicAPIBackend] Returned {result.Count} models for subtype: {subtype}");
-            return result;
         }
-        return [];
+        return result;
     }
 
     public class DynamicAPISettings : AutoConfiguration
@@ -65,14 +63,8 @@ public class DynamicAPIBackend : APIAbstractBackend
         [ConfigComment("Enable Google (Gemini) API models.")]
         public bool EnableGoogle = false;
 
-        [ConfigComment("Enable paid Google Lyria 4 edits. Requires Google, AudioLab and a personal Gemini key.")]
-        public bool EnableLyria = false;
-
-        [ConfigComment("Enable Fal.ai API models (600+ models including FLUX, SD, Recraft, etc.).")]
+        [ConfigComment("Enable Fal.ai API models (including FLUX, SD, Recraft, etc.).")]
         public bool EnableFal = false;
-
-        [ConfigComment("Cloud Audio — enable paid fal sound effects, speech and music. Requires the AudioLab extension and each user's fal key.")]
-        public bool EnableFalAudio = false;
 
         [ConfigComment("Custom Base URL (optional). Overrides the default base URL for the selected provider during generation.")]
         public string CustomBaseUrl = "";
@@ -88,31 +80,14 @@ public class DynamicAPIBackend : APIAbstractBackend
         ["fal_api"] = s => s.EnableFal
     };
 
-    internal bool FalAudioEnabled => IsEnabled && Settings.EnableFalAudio && SwarmUIAPIBackends.AudioLabAvailable
-        && string.IsNullOrWhiteSpace(Settings.CustomBaseUrl);
-
-    private List<string> GetEnabledProviderIds()
-    {
-        List<string> enabled = new();
-        foreach (KeyValuePair<string, Func<DynamicAPISettings, bool>> kvp in ProviderSettingsMap)
-        {
-            string providerId = kvp.Key;
-            Func<DynamicAPISettings, bool> isEnabled = kvp.Value;
-            if (isEnabled(Settings) || (providerId == "fal_api" && FalAudioEnabled))
-            {
-                enabled.Add(providerId);
-            }
-        }
-        return enabled;
-    }
-
     public DynamicAPISettings Settings => SettingsRaw as DynamicAPISettings;
+
+    private volatile HashSet<string> SupportedFeatureSet = [];
 
     public override IEnumerable<string> SupportedFeatures => SupportedFeatureSet;
 
-    public Dictionary<string, Dictionary<string, JObject>> RemoteModels { get; set; } = new Dictionary<string, Dictionary<string, JObject>>();
-
-    private readonly ConcurrentDictionary<string, T2IModel> RegisteredApiModels = new();
+    /// <summary>Complete snapshot of enabled remote models, replaced on backend reload.</summary>
+    private volatile Dictionary<string, JObject> RegisteredApiModels = [];
 
     public DynamicAPIBackend()
     {
@@ -139,40 +114,10 @@ public class DynamicAPIBackend : APIAbstractBackend
         return input.TryGet(param, out image) && image?.RawData is not null;
     }
 
-    private bool CheckIdeogramEdit(T2IParamInput input)
+    /// <summary>Resolve the provider from the registered catalog, including nested model names.</summary>
+    private static string GetProviderIdFromModel(string name)
     {
-        return TryGetImageParam(input, SwarmUIAPIBackends.InitImageParam_Ideogram, out _);
-    }
-
-    private static bool IsIdeogramV3Model(string modelName)
-    {
-        if (string.IsNullOrEmpty(modelName)) return false;
-        string lower = modelName.ToLowerInvariant();
-        return lower.Contains("/v_3") || lower.Contains("/v3") || lower.Contains("v_3") || lower.Contains("v3");
-    }
-
-    private static bool IsIdeogramV46Model(string modelName)
-    {
-        if (string.IsNullOrEmpty(modelName)) return false;
-        return IdeogramRequestBuilder.IsV46Id(modelName.Substring(modelName.LastIndexOf('/') + 1));
-    }
-
-    private static bool IsIdeogramV4Model(string modelName)
-    {
-        if (string.IsNullOrEmpty(modelName)) return false;
-        string lower = modelName.ToLowerInvariant();
-        return lower.Contains("/v_4") || lower.Contains("/v4") || lower.Contains("v_4") || lower.Contains("v4");
-    }
-
-    private string GetProviderIdFromModel(string modelName)
-    {
-        if (modelName.StartsWith("API Models/BFL/")) return "bfl_api";
-        if (modelName.StartsWith("API Models/OpenAI/")) return "openai_api";
-        if (modelName.StartsWith("API Models/Ideogram/")) return "ideogram_api";
-        if (modelName.StartsWith("API Models/Grok/")) return "grok_api";
-        if (modelName.StartsWith("API Models/Google/")) return "google_api";
-        if (modelName.StartsWith("API Models/Fal/")) return "fal_api";
-        return null;
+        return APIProviderRegistry.Instance.ProviderIdsByFullName[name];
     }
 
     /// <summary>Never use the server owner's key or mutable backend load state for another user's job.</summary>
@@ -190,13 +135,6 @@ public class DynamicAPIBackend : APIAbstractBackend
         {
             throw new SwarmUserErrorException("You do not have permission to use this API provider.");
         }
-        if (APIProviderRegistry.TryGetModel(name, out ModelDefinition definition) && definition.Modality == ModelModality.Audio)
-        {
-            if (!FalAudioEnabled || !user.HasPermission(APIBackendsPermissions.PermUseCloudAudio))
-            {
-                throw new SwarmUserErrorException("Paid fal audio requires AudioLab, the official endpoint and cloud audio permission.");
-            }
-        }
         string key = user.GetGenericData(providerId, "key")?.Trim();
         if (string.IsNullOrEmpty(key))
         {
@@ -207,28 +145,54 @@ public class DynamicAPIBackend : APIAbstractBackend
 
     protected override string GetBaseUrl(T2IParamInput input, string defaultUrl)
     {
-        string baseUrl = !string.IsNullOrEmpty(Settings.CustomBaseUrl) ? Settings.CustomBaseUrl : defaultUrl;
+        string endpoint = ProviderEndpoint(input, defaultUrl);
+        return ResolveEndpoint(defaultUrl, endpoint, Settings.CustomBaseUrl);
+    }
+
+    /// <summary>Keep alternate routes such as edits and video on the configured provider or proxy.</summary>
+    internal static string ResolveEndpoint(string defaultUrl, string endpoint, string customBase)
+    {
+        if (string.IsNullOrWhiteSpace(customBase))
+        {
+            return endpoint;
+        }
+        string root = customBase.Trim().TrimEnd('/');
+        if (endpoint.StartsWith(defaultUrl, StringComparison.Ordinal))
+        {
+            return root + endpoint[defaultUrl.Length..];
+        }
+        // Some provider defaults include a full route, which a custom URL may also include.
+        string defaultPath = new Uri(defaultUrl).AbsolutePath.TrimEnd('/');
+        if (defaultPath.Length > 0 && root.EndsWith(defaultPath, StringComparison.Ordinal))
+        {
+            root = root[..^defaultPath.Length];
+        }
+        return root + new Uri(endpoint).PathAndQuery;
+    }
+
+    private static string ProviderEndpoint(T2IParamInput input, string baseUrl)
+    {
         string modelName = input.Get(T2IParamTypes.Model).Name;
         string providerId = GetProviderIdFromModel(modelName);
+        ModelDefinition model = APIProviderRegistry.Instance.ModelsByFullName[modelName];
         if (providerId is "bfl_api")
         {
-            string cleanName = modelName.Replace("API Models/BFL/", "").Replace(".safetensors", "");
-            return $"{baseUrl}/v1/{cleanName}";
+            return $"{baseUrl}/v1/{model.Id}";
         }
         else if (providerId is "ideogram_api")
         {
-            bool hasInputImage = CheckIdeogramEdit(input);
-            bool hasMask = TryGetImageParam(input, SwarmUIAPIBackends.MaskImageParam_Ideogram, out _);
-            if (IsIdeogramV46Model(modelName))
+            bool hasInputImage = TryGetImageParam(input, T2IParamTypes.InitImage, out _);
+            bool hasMask = TryGetImageParam(input, T2IParamTypes.MaskImage, out _);
+            if (IdeogramRequestBuilder.IsV46Model(model))
             {
                 // One /v2 route handles generation and editing (input image + optional mask)
-                return $"https://api.ideogram.ai/v2/image/generate/{modelName.Substring(modelName.LastIndexOf('/') + 1)}";
+                return $"https://api.ideogram.ai/v2/image/generate/{model.Id}";
             }
-            if (IsIdeogramV4Model(modelName))
+            if (IdeogramRequestBuilder.IsV4Model(model))
             {
                 return hasInputImage ? "https://api.ideogram.ai/v2/image/remix/ideogram-4" : "https://api.ideogram.ai/v2/image/generate/ideogram-4";
             }
-            if (IsIdeogramV3Model(modelName))
+            if (IdeogramRequestBuilder.IsV3Model(model))
             {
                 // /v1/ideogram-v3/edit was deprecated on 2026-04-29
                 if (hasInputImage && hasMask) return "https://api.ideogram.ai/v2/image/inpaint/ideogram-3";
@@ -242,44 +206,29 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
         else if (providerId is "google_api")
         {
-            string cleanName = modelName.Replace("API Models/Google/", "");
-            if (APIProviderRegistry.TryGetModel(modelName, out ModelDefinition googleModel) && googleModel.Modality == ModelModality.Video)
-            {
-                return GoogleRequestBuilder.InteractionsUrl;
-            }
-            return $"{baseUrl}/{cleanName}:generateContent";
+            return model.Modality == ModelModality.Video ? GoogleRequestBuilder.InteractionsUrl : $"{baseUrl}/{model.Id}:generateContent";
         }
         else if (providerId is "fal_api")
         {
-            string cleanName = modelName.Replace("API Models/Fal/", "");
-            foreach (ModelDefinition model in FalProvider.Instance.GetProvider().Models)
-            {
-                if (model.Id == cleanName)
-                {
-                    string path = !string.IsNullOrEmpty(model.EndpointOverride) ? model.EndpointOverride : model.Id;
-                    return $"{baseUrl}/{path}";
-                }
-            }
-            return $"{baseUrl}/{cleanName}";
+            return $"{baseUrl}/{model.EndpointOverride}";
         }
         else if (providerId is "openai_api")
         {
-            bool hasOpenAIInputImage = input.TryGet(T2IParamTypes.InitImage, out Image openAIInitImg) && openAIInitImg?.RawData is not null;
+            bool hasOpenAIInputImage = TryGetImageParam(input, T2IParamTypes.InitImage, out _);
             return hasOpenAIInputImage ? "https://api.openai.com/v1/images/edits" : baseUrl;
         }
         else if (providerId is "grok_api")
         {
-            if (APIProviderRegistry.TryGetModel(modelName, out ModelDefinition grokModel) && grokModel.Modality == ModelModality.Video)
+            if (model.Modality == ModelModality.Video)
             {
-                if (grokModel.ExtraFlags.Contains("grok_video_edit")) return GrokRequestBuilder.VideoEditUrl;
-                if (grokModel.ExtraFlags.Contains("grok_video_extend")) return GrokRequestBuilder.VideoExtensionUrl;
+                if (model.ExtraFlags.Contains("grok_video_edit")) return GrokRequestBuilder.VideoEditUrl;
+                if (model.ExtraFlags.Contains("grok_video_extend")) return GrokRequestBuilder.VideoExtensionUrl;
                 return GrokRequestBuilder.VideoGenerationUrl;
             }
             // Generation takes no input image; source images go to the edits endpoint
-            bool hasGrokInputImage = input.TryGet(T2IParamTypes.InitImage, out Image grokInitImg) && grokInitImg?.RawData is not null;
+            bool hasGrokInputImage = TryGetImageParam(input, T2IParamTypes.InitImage, out _);
             return hasGrokInputImage ? "https://api.x.ai/v1/images/edits" : baseUrl;
         }
-        Logs.Verbose($"[DynamicAPIBackend] Using base URL: {baseUrl}");
         return baseUrl;
     }
 
@@ -288,8 +237,9 @@ public class DynamicAPIBackend : APIAbstractBackend
         HttpRequestMessage request = new(HttpMethod.Post, baseUrl);
         string modelName = input.Get(T2IParamTypes.Model).Name;
         string providerId = GetProviderIdFromModel(modelName);
-        bool ideogramV4Generate = IsIdeogramV4Model(modelName) && !CheckIdeogramEdit(input);
-        if (providerId == "ideogram_api" && !ideogramV4Generate && (CheckIdeogramEdit(input) || IsIdeogramV46Model(modelName)))
+        ModelDefinition model = APIProviderRegistry.Instance.ModelsByFullName[modelName];
+        bool hasImage = TryGetImageParam(input, T2IParamTypes.InitImage, out Image inputImg);
+        if (providerId == "ideogram_api" && (hasImage || IdeogramRequestBuilder.IsV46Model(model)))
         {
             MultipartFormDataContent formData = new MultipartFormDataContent();
             foreach (JProperty property in requestBody.Properties())
@@ -301,20 +251,20 @@ public class DynamicAPIBackend : APIAbstractBackend
                     formData.Add(new StringContent(text), property.Name);
                 }
             }
-            if (TryGetImageParam(input, SwarmUIAPIBackends.InitImageParam_Ideogram, out Image inputImg))
+            if (hasImage)
             {
                 // V4.5/4.6 take "images"; V3 and V4 routes take "image"; legacy /remix and /edit take "image_file"
-                string requestImageType = IsIdeogramV46Model(modelName) ? "images" : IsIdeogramV3Model(modelName) || IsIdeogramV4Model(modelName) ? "image" : "image_file";
+                string requestImageType = IdeogramRequestBuilder.IsV46Model(model) ? "images" : IdeogramRequestBuilder.IsV3Model(model) || IdeogramRequestBuilder.IsV4Model(model) ? "image" : "image_file";
                 ByteArrayContent imageContent = new ByteArrayContent(inputImg.RawData);
-                imageContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-                formData.Add(imageContent, requestImageType, "input.png");
+                imageContent.Headers.ContentType = new MediaTypeHeaderValue(inputImg.Type.MimeType);
+                formData.Add(imageContent, requestImageType, $"input.{inputImg.Type.Extension}");
             }
             // The V4 remix route has no mask field
-            if (!IsIdeogramV4Model(modelName) && TryGetImageParam(input, SwarmUIAPIBackends.InitImageParam_Ideogram, out _) && TryGetImageParam(input, SwarmUIAPIBackends.MaskImageParam_Ideogram, out Image maskImg))
+            if (!IdeogramRequestBuilder.IsV4Model(model) && hasImage && TryGetImageParam(input, T2IParamTypes.MaskImage, out Image maskImg))
             {
                 ByteArrayContent maskContent = new ByteArrayContent(maskImg.RawData);
-                maskContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-                formData.Add(maskContent, "mask", "mask.png");
+                maskContent.Headers.ContentType = new MediaTypeHeaderValue(maskImg.Type.MimeType);
+                formData.Add(maskContent, "mask", $"mask.{maskImg.Type.Extension}");
             }
             request.Content = formData;
         }
@@ -326,7 +276,7 @@ public class DynamicAPIBackend : APIAbstractBackend
         return request;
     }
 
-    internal static void AddAuthHeader(HttpRequestMessage request, string providerId, string apiKey)
+    private static void AddAuthHeader(HttpRequestMessage request, string providerId, string apiKey)
     {
         switch (providerId)
         {
@@ -348,168 +298,54 @@ public class DynamicAPIBackend : APIAbstractBackend
         }
     }
 
-    public override async Task Init()
+    public override Task Init()
     {
         Status = BackendStatus.LOADING;
         Models = new ConcurrentDictionary<string, List<string>>();
-        SupportedFeatureSet.Clear();
-        UnpublishModels();
-        if (Settings.EnableFalAudio && !string.IsNullOrWhiteSpace(Settings.CustomBaseUrl))
-        {
-            AddLoadStatus("Cloud Audio requires a blank Custom Base URL. Other configured providers still use your override.");
-        }
-        List<string> enabledProviders = GetEnabledProviderIds();
+        SupportedFeatureSet = [];
+        RegisteredApiModels = [];
+        List<string> enabledProviders = [.. ProviderSettingsMap.Where(pair => pair.Value(Settings)).Select(pair => pair.Key)];
         if (enabledProviders.Count is 0)
         {
             Logs.Warning("[DynamicAPIBackend] No API providers enabled. Please enable at least one provider and save settings.");
             Status = BackendStatus.DISABLED;
             AddLoadStatus("Please enable at least one API provider checkbox and click Save.");
-            return;
+            return Task.CompletedTask;
         }
-        try
+        HashSet<string> features = [];
+        Dictionary<string, JObject> published = [];
+        APIProviderRegistry registry = APIProviderRegistry.Instance;
+        foreach (string providerId in enabledProviders)
         {
-            foreach (string providerId in enabledProviders)
+            if (!registry.Providers.TryGetValue(providerId, out APIProviderMetadata provider))
             {
-                if (!APIProviderRegistry.Instance.Providers.TryGetValue(providerId, out APIProviderMetadata providerMeta))
-                {
-                    Logs.Warning($"[DynamicAPIBackend] Provider '{providerId}' not found in registry, skipping.");
-                    continue;
-                }
-                if (ProviderSettingsMap[providerId](Settings))
-                {
-                    SupportedFeatureSet.Add(providerId);
-                }
-                await RegisterModelsForProvider(providerMeta);
-                Logs.Verbose($"[DynamicAPIBackend] Registered models for provider: {providerId}");
-            }
-            UpdateRemoteModels();
-            Program.ModelRefreshEvent += ReRegisterModelsAfterRefresh;
-            Status = BackendStatus.RUNNING;
-            Logs.Info($"[DynamicAPIBackend] Initialized with {enabledProviders.Count} provider(s): {string.Join(", ", enabledProviders)}");
-        }
-        catch (Exception ex)
-        {
-            Logs.Error($"[DynamicAPIBackend] Failed to initialize: {ex}");
-            Status = BackendStatus.ERRORED;
-        }
-    }
-
-    private async Task RegisterModelsForProvider(APIProviderMetadata provider)
-    {
-        Logs.Debug($"[DynamicAPIBackend] RegisterModelsForProvider called for {provider.Name}, provider.Models.Count = {provider.Models?.Count ?? 0}");
-        List<string> modelNames = new();
-        foreach (KeyValuePair<string, T2IModel> kvp in provider.Models)
-        {
-            string name = kvp.Key;
-            bool audio = APIProviderRegistry.TryGetModel(name, out ModelDefinition definition) && definition.Modality == ModelModality.Audio;
-            if (audio ? !FalAudioEnabled : !ProviderSettingsMap[GetProviderIdFromModel(name)](Settings))
-            {
+                Logs.Warning($"[DynamicAPIBackend] Provider '{providerId}' not found in registry, skipping.");
                 continue;
             }
-            if (audio)
+            features.Add(providerId);
+            foreach ((string name, T2IModel model) in provider.Models)
             {
-                SupportedFeatureSet.UnionWith(ModelCapabilities.FlagsFor(definition));
-            }
-            T2IModel model = kvp.Value;
-            Logs.Debug($"[DynamicAPIBackend] Processing model: {name}");
-            model.Handler = Program.MainSDModels;
-            model.Metadata ??= new T2IModelHandler.ModelMetadataStore
-            {
-                ModelName = name,
-                Title = model.Title,
-                Author = provider.Name,
-                Description = model.Description,
-                PreviewImage = model.PreviewImage,
-                StandardWidth = model.StandardWidth,
-                StandardHeight = model.StandardHeight,
-                License = "Commercial",
-                UsageHint = $"API-based generation via {provider.Name}",
-                ModelClassType = model.ModelClass?.ID,
-                Tags = new string[] { "api", provider.Name.ToLowerInvariant() },
-                TimeCreated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                TimeModified = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-            };
-            modelNames.Add(name);
-            if (!Program.MainSDModels.Models.ContainsKey(name))
-            {
-                Program.MainSDModels.Models[name] = model;
-                Logs.Debug($"[DynamicAPIBackend] Added model to MainSDModels: {name}");
-            }
-            RegisteredApiModels[name] = model;
-        }
-        Logs.Debug($"[DynamicAPIBackend] Total modelNames collected: {modelNames.Count}");
-        if (Models.TryGetValue("Stable-Diffusion", out List<string> existingModels))
-        {
-            existingModels.AddRange(modelNames);
-            Logs.Debug($"[DynamicAPIBackend] Added {modelNames.Count} models to existing SD list, total now: {existingModels.Count}");
-        }
-        else
-        {
-            Models.TryAdd("Stable-Diffusion", modelNames);
-            Logs.Debug($"[DynamicAPIBackend] Created new SD model list with {modelNames.Count} models");
-        }
-    }
-
-    private void UpdateRemoteModels()
-    {
-        if (!RegisteredApiModels.Any())
-        {
-            Logs.Warning("[DynamicAPIBackend] No registered API models to publish");
-            return;
-        }
-        Dictionary<string, JObject> remoteSD = RemoteModels.GetOrCreate("Stable-Diffusion", () => []);
-        remoteSD.Clear();
-        foreach (KeyValuePair<string, T2IModel> kvp in RegisteredApiModels)
-        {
-            remoteSD[kvp.Key] = CreateModelMetadata(kvp.Value, kvp.Key);
-        }
-        ReRegisterModelsAfterRefresh();
-        Logs.Verbose($"[DynamicAPIBackend] Published {remoteSD.Count} API models to RemoteModels");
-    }
-
-    /// <summary>Re-registers API models into MainSDModels.Models after a filesystem refresh wipes them.
-    /// Called by ModelRefreshEvent and during UpdateRemoteModels.</summary>
-    private void ReRegisterModelsAfterRefresh()
-    {
-        if (Status is not BackendStatus.RUNNING && Status is not BackendStatus.LOADING)
-        {
-            return;
-        }
-        int added = 0;
-        foreach (KeyValuePair<string, T2IModel> kvp in RegisteredApiModels)
-        {
-            if (!Program.MainSDModels.Models.ContainsKey(kvp.Key))
-            {
-                Program.MainSDModels.Models[kvp.Key] = kvp.Value;
-                added++;
+                ModelDefinition definition = registry.ModelsByFullName[name];
+                features.UnionWith(ModelCapabilities.FlagsFor(definition));
+                JObject metadata = model.ToNetObject();
+                metadata["local"] = false;
+                metadata["loaded"] = true;
+                metadata["api_source"] = providerId;
+                published.Add(name, metadata);
             }
         }
-        if (added > 0)
+        if (published.Count == 0)
         {
-            Logs.Verbose($"[DynamicAPIBackend] Re-registered {added} API models into MainSDModels after refresh");
+            Status = BackendStatus.ERRORED;
+            AddLoadStatus("No models available from the enabled API providers.");
+            return Task.CompletedTask;
         }
-    }
-
-    private JObject CreateModelMetadata(T2IModel model, string modelName)
-    {
-        string providerId = GetProviderIdFromModel(modelName) ?? "unknown";
-        return new JObject
-        {
-            ["name"] = modelName,
-            ["title"] = model.Title ?? modelName,
-            ["description"] = model.Description ?? $"API model",
-            ["preview_image"] = model.PreviewImage ?? "",
-            ["loaded"] = true,
-            ["architecture"] = model.ModelClass?.ID ?? "stable-diffusion",
-            ["class"] = model.ModelClass?.Name ?? providerId,
-            ["compat_class"] = model.ModelClass?.CompatClass?.ID ?? "stable-diffusion",
-            ["standard_width"] = model.StandardWidth > 0 ? model.StandardWidth : 1024,
-            ["standard_height"] = model.StandardHeight > 0 ? model.StandardHeight : 1024,
-            ["is_supported_model_format"] = true,
-            ["tags"] = model.Metadata?.Tags is not null ? new JArray(model.Metadata.Tags) : new JArray("api", providerId),
-            ["local"] = false,
-            ["api_source"] = providerId
-        };
+        Models["Stable-Diffusion"] = [.. published.Keys];
+        SupportedFeatureSet = features;
+        RegisteredApiModels = published;
+        Status = BackendStatus.RUNNING;
+        Logs.Info($"[DynamicAPIBackend] Registered {published.Count} remote API models.");
+        return Task.CompletedTask;
     }
 
     /// <summary>Generate with live output. For video models, wraps result as VideoFile
@@ -525,52 +361,20 @@ public class DynamicAPIBackend : APIAbstractBackend
                 ["total_steps"] = 1
             }
         });
-        if (FalAudio.IsSelected(user_input))
-        {
-            string key = Authorize(user_input).Key;
-            takeOutput(await FalAudio.Generate(user_input, key, AudioClient));
-            return;
-        }
         Image[] results = await Generate(user_input);
-        string modelName = user_input.Get(T2IParamTypes.Model)?.Name ?? "";
-        bool isVideoModel = APIProviderRegistry.TryGetModel(modelName, out ModelDefinition modelDef) && modelDef.Modality == ModelModality.Video;
-        foreach (Image img in results)
+        foreach (Image result in results)
         {
-            if (isVideoModel && img.Type.MetaType == MediaMetaType.Video)
-            {
-                // Wrap as VideoFile (extends MediaFile) to skip ImageMagick conversion
-                VideoFile video = new(img.RawData, img.Type);
-                takeOutput(video);
-            }
-            else
-            {
-                takeOutput(img);
-            }
+            takeOutput(result.Type.MetaType == MediaMetaType.Video ? new VideoFile(result.RawData, result.Type) : result);
         }
     }
 
-    public override async Task Shutdown()
+    public override Task Shutdown()
     {
-        Logs.Verbose($"[APIBackend] {GetType().Name} - Shutting down backend");
         Status = BackendStatus.DISABLED;
-        UnpublishModels();
-    }
-
-    private void UnpublishModels()
-    {
-        Program.ModelRefreshEvent -= ReRegisterModelsAfterRefresh;
-        foreach (string modelName in RegisteredApiModels.Keys)
-        {
-            if (!Program.Backends.RunningBackendsOfType<DynamicAPIBackend>().Any(other =>
-                other != this && other.RegisteredApiModels.ContainsKey(modelName))
-                && Program.MainSDModels.Models.TryGetValue(modelName, out T2IModel registered)
-                && ReferenceEquals(registered, RegisteredApiModels[modelName]))
-            {
-                Logs.Verbose($"[APIBackend] Removing API model from global registry: {modelName}");
-                Program.MainSDModels.Models.Remove(modelName, out _);
-            }
-        }
-        RegisteredApiModels.Clear();
-        RemoteModels.Clear();
+        RegisteredApiModels = [];
+        SupportedFeatureSet = [];
+        Models?.Clear();
+        CurrentModelName = null;
+        return Task.CompletedTask;
     }
 }
