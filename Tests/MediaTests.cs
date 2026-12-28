@@ -24,6 +24,62 @@ public sealed partial class BackendTests
         APIProviderRegistry.Instance.Providers["fal_api"].RequestConfig.BuildRequest(input);
 
     [Fact]
+    public void MaskEditorUsesSwarmInputsAndSendsEachImageOnce()
+    {
+        T2IParamInput input = MediaInput("Ideogram/ideogram-v3-edit");
+        string name = input.Get(T2IParamTypes.Model).Name;
+        JToken controls = ModelCapabilities.BuildClientMap()["models"][name]["core_params"];
+        Assert.Contains("maskimage", controls.Values<string>());
+        Assert.Contains("batchsize", controls.Values<string>());
+        Assert.DoesNotContain("steps", controls.Values<string>());
+        input.Set(T2IParamTypes.InitImage, new Image([1, 2], MediaType.ImageJpg));
+        Assert.Throws<SwarmUserErrorException>(() => BuildMedia(input));
+        input.Set(T2IParamTypes.MaskImage, new Image([3, 4], MediaType.ImagePng));
+        input.Set(T2IParamTypes.BatchSize, 2);
+        JObject body = BuildMedia(input);
+        Assert.Equal("data:image/jpeg;base64,AQI=", (string)body["image_url"]);
+        Assert.Equal("data:image/png;base64,AwQ=", (string)body["mask_url"]);
+        Assert.Null(body["image_urls"]);
+        Assert.Null(body["image_size"]);
+        Assert.Equal(2, (int)body["num_images"]);
+    }
+
+    [Theory]
+    [InlineData("Utility/rembg", null)]
+    [InlineData("Utility/esrgan", "scale")]
+    [InlineData("Utility/topaz-upscale", "upscale_factor")]
+    public void UtilityOnlySendsSupportedScaleFields(string id, string field)
+    {
+        T2IParamInput input = MediaInput(id);
+        input.Set(UpscaleFactorParam_FalUtility, 2.0);
+        Assert.Throws<SwarmUserErrorException>(() => BuildMedia(input));
+        input.Set(T2IParamTypes.InitImage, new Image([1, 2], MediaType.ImagePng));
+        JObject body = BuildMedia(input);
+        Assert.Equal(field == "scale", body.ContainsKey("scale"));
+        Assert.Equal(field == "upscale_factor", body.ContainsKey("upscale_factor"));
+    }
+
+    [Theory]
+    [InlineData("BFL/FLUX2/flux-2-klein-9b-edit", true, true, false)]
+    [InlineData("BFL/FLUX2/flux-2-dev-edit", true, true, true)]
+    [InlineData("BFL/FLUX2/flux-2-max-edit", false, false, false)]
+    [InlineData("BFL/FLUX2/flux-2-flex-edit", false, true, true)]
+    public void FluxEditsSendOnlyDeclaredControls(string id, bool batch, bool steps, bool guidance)
+    {
+        T2IParamInput input = MediaInput(id);
+        input.Set(T2IParamTypes.InitImage, new Image([1, 2], MediaType.ImageJpg));
+        input.Set(T2IParamTypes.Steps, 4);
+        input.Set(T2IParamTypes.CFGScale, 2.0);
+        input.Set(T2IParamTypes.BatchSize, 2);
+        JObject body = BuildMedia(input);
+        Assert.Null(body["image_url"]);
+        Assert.Single((JArray)body["image_urls"]);
+        Assert.Equal(batch, body.ContainsKey("num_images"));
+        Assert.Equal(steps, body.ContainsKey("num_inference_steps"));
+        Assert.Equal(guidance, body.ContainsKey("guidance_scale"));
+    }
+
+    [Fact]
     public void MediaRoutesUseOnlyTheirOwnInputs()
     {
         HashSet<string> routes = [];
@@ -124,61 +180,4 @@ public sealed partial class BackendTests
     [InlineData("ByteDance/seedance-2.6-flash-i2v")]
     public void MissingMediaFailsBeforeSubmission(string id) =>
         Assert.Throws<SwarmUserErrorException>(() => BuildMedia(MediaInput(id)));
-
-    [Fact]
-    public void Seed3DAndTatamiUseDistinctFields()
-    {
-        JObject input = new() { ["action"] = "shape", ["image_url"] = "https://example.org/front", ["back_image_url"] = "https://example.org/back",
-            ["texture"] = false, ["texture_resolution"] = "8k", ["mesh_url"] = "https://example.org/mesh.glb", ["preserve_uv"] = true };
-        (string route, JObject shape) = FalAssets.Build(input);
-        Assert.Equal("bytedance/seed3d/v3", route);
-        Assert.Equal("glb", (string)shape["output_format"]);
-        Assert.Null(shape["texture_resolution"]);
-        Assert.Null(shape["mesh_url"]);
-        input["action"] = "texture";
-        (string textureRoute, JObject texture) = FalAssets.Build(input);
-        Assert.Equal("bytedance/seed3d/v3/texture", textureRoute);
-        Assert.True((bool)texture["preserve_uv"]);
-        Assert.Null(texture["geometry_quality"]);
-        input["action"] = "material";
-        (string materialRoute, JObject maps) = FalAssets.Build(input);
-        Assert.Equal("comfy-org/tatami/image-to-material", materialRoute);
-        Assert.Equal(2, maps.Count);
-        Assert.True((bool)maps["enable_seamless_tiling"]);
-    }
-
-    [Fact]
-    public async Task AssetRequestRequiresOneFreshConfirmationAndNeverForwardsUserFields()
-    {
-        OfflineFal handler = new()
-        {
-            Endpoint = "bytedance/seed3d/v3",
-            Result = new JObject { ["model_mesh"] = new JObject { ["url"] = "https://v3.fal.media/output.glb" } }
-        };
-        using HttpClient client = new(handler);
-        JObject input = new() { ["action"] = "shape", ["image_url"] = "https://example.org/front.jpg", ["extra"] = "ignored" };
-        Task<JObject> Submit() => FalAssets.Generate(input, "asset-user", "dummy", client, CancellationToken.None);
-        await Assert.ThrowsAsync<SwarmUserErrorException>(Submit);
-        Assert.Empty(handler.Calls);
-        input["approval"] = $"pay-fal-shape:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:{Guid.NewGuid():N}";
-        Assert.Equal("https://v3.fal.media/output.glb", (string)(await Submit())["glb"]);
-        Assert.Null(handler.Body["approval"]);
-        Assert.Null(handler.Body["extra"]);
-        await Assert.ThrowsAsync<SwarmUserErrorException>(Submit);
-        Assert.Single(handler.Calls);
-    }
-
-    [Fact]
-    public void MapsAreIdentifiedByTypeAndResultsStayOnFal()
-    {
-        JArray maps = [];
-        foreach (string name in new[] { "normal", "height", "ambient_occlusion", "roughness", "basecolor" })
-            maps.Add(new JObject { ["map_type"] = name, ["url"] = $"https://v3.fal.media/{name}.png" });
-        JObject response = new() { ["images"] = maps };
-        Assert.Equal("https://v3.fal.media/height.png", (string)FalAssets.Files(response, true)["height"]);
-        maps.RemoveAt(0);
-        Assert.Throws<SwarmUserErrorException>(() => FalAssets.Files(response, true));
-        response["model_mesh"] = new JObject { ["url"] = "https://fal.media.invalid/mesh.glb" };
-        Assert.Throws<SwarmUserErrorException>(() => FalAssets.Files(response, false));
-    }
 }

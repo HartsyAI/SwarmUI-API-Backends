@@ -42,7 +42,7 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
   - OpenAI (GPT Image 2.6 Sunburst/Flare, GPT Image 2.5 Sunburst/Flare, GPT Image 2 - deprecated, shuts down Feb 10, 2027)
   - Ideogram (V1, V2, V2 Turbo, V2A, V3, V4, 4.5, 4.6)
   - Black Forest Labs (FLUX Pro, Ultra, Dev, Kontext Pro/Max, FLUX 2 Pro/Max/Flex/Klein, FLUX 3.1, FLUX 3, FLUX 3 Klein, FLUX 3 Video)
-  - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok 2 Image; Grok Imagine Video 1.5, 1.5 Lite, 1.0, plus video Edit and Extend, direct from xAI)
+  - Grok (Grok Imagine Image 2.0, Grok Imagine Image, Grok Imagine Video 1.5, 1.5 Lite, 1.0, plus video Edit and Extend, direct from xAI)
   - Google (Gemini 2.5 Flash Image, Gemini 3.1 Flash Image, Gemini 3.1 Flash Lite Image, Gemini Nano Banana 2.1, Gemini 3 Pro Image)
   - Fal.ai (image, video, utility and optional sound effects via a single API key)
 * Provider-specific parameter controls that show/hide automatically per model
@@ -56,9 +56,9 @@ The APIBackends Extension for SwarmUI enables integration with multiple commerci
 
 Fal.ai acts as a unified gateway to models from many providers. With a single Fal API key you get access to all of them.
 
-**Image Models** include Meta Muse Image 2 (generation and editing), FLUX (dev, schnell, pro, ultra, kontext, flex, LoRA, general), FLUX.2 (pro, max, dev, flex, klein 9B/4B), FLUX.3 (3.1, 3), Recraft (V3, V4.1), Ideogram (V2, V2a, V3, 4.5, 4.6), Stability AI (SD 3.5 Large, SDXL Lightning), Grok Imagine Image (1.0, 2.0), Google (Nano Banana Pro, Nano Banana 2, Nano Banana 2.1), Kling Image (V3, O3), Qwen Image (base, 2.0, 2.0 Pro, 3), Bria FIBO, ByteDance Seedream (4.0, 5.0 Pro, 5.5), HiDream (I1 Full/Fast, O1), Sana, MiniMax Image-01, Hunyuan Image 3.0, and Z-Image Turbo.
+**Image Models** include Meta Muse Image 2 (generation and editing), FLUX (dev, schnell, 1.1 Pro, 1.1 Ultra, kontext, LoRA, general), FLUX.2 (pro, max, dev, flex, klein 9B/4B), FLUX.3 (3.1, 3), Recraft (V3, V4.1), Ideogram (V2, V2a, V3, 4.5, 4.6), Stability AI (SD 3.5 Large, SDXL Lightning), Grok Imagine Image (1.0, 2.0), Google (Nano Banana Pro, Nano Banana 2, Nano Banana 2.1), Kling Image (V3, O3), Qwen Image (base, 3), Bria FIBO, ByteDance Seedream (4.0, 5.0 Pro, 5.5), HiDream (I1 Full/Fast, O1), Sana, MiniMax Image-01, Hunyuan Image 3.0, and Z-Image Turbo.
 
-**Video Models** include Meta Muse Video 2, ByteDance Seedance (2.6, 2.6 Flash, 2.5, 2.5 Flash, 2.0, 2.0 Fast, 2.0 Mini, 1.0 Pro, 1.0 Lite), Veo (3.1, 3.1 Lite, 3), Kling (4.5 Preview, 4.0, 4.0 Flash, O3, V3, V3 Turbo Pro, V2.5 Turbo Pro), Grok Imagine Video (1.5, 1.0), MiniMax (H3, H3 Max, Hailuo 2.3, Hailuo 02), PixVerse (V7, V5, V6, V6 Max, C1), Wan (3.0, 3.0 Prime, 2.7, 2.6, 2.5, 2.2), LTX (2.5 Pro/Fast, 2 19B and 13B distilled), Vidu (Q4, Q3), Luma Ray 3.2, Kandinsky 6 Pro, Gemini Omni Flash 1.2, and FLUX 3 video.
+**Video Models** include Meta Muse Video 2, ByteDance Seedance (2.6, 2.6 Flash, 2.5, 2.5 Flash, 2.0, 2.0 Fast, 2.0 Mini), Veo (3.1, 3.1 Lite, 3), Kling (4.5 Preview, 4.0, 4.0 Flash, O3, V3, V3 Turbo Pro, V2.5 Turbo Pro), Grok Imagine Video (1.5, 1.0), MiniMax (H3, H3 Max, Hailuo 2.3, Hailuo 02), PixVerse (V7, V5, V6, V6 Max, C1), Wan (3.0, 3.0 Prime, 2.7, 2.6, 2.5, 2.2), LTX (2.5 Pro/Fast, 2 19B and 13B distilled), Vidu (Q4, Q3), Luma Ray 3.2, Kandinsky 6 Pro, Gemini Omni Flash 1.2, and FLUX 3 video.
 
 **Utility Models** include background removal (rembg, Bria RMBG 2.0/3.0, BEN V2, BiRefNet V2), upscaling (Clarity, Topaz, Creative Upscaler, ESRGAN, Topaz Video), face restoration (CodeFormer), and video background removal (Bria Video BG Removal).
 
@@ -148,43 +148,6 @@ Under **API Models/Fal**, choose a model by input type. For a reference model, e
 | [Muse Image 2](https://fal.ai/models/meta/muse-image-2/edit/api) | Generate from text or edit 1–10 inputs. Batch Size controls outputs per paid call, up to 10. |
 | [Muse Video 2](https://fal.ai/models/meta/muse-video-2/video-to-video/api) | Generate from text, an image or references. Use **Reference Video URLs** for editing and **Input Video URL** to continue one clip. Outputs are 720p and 4–30 seconds. |
 
-### Fal Assets
-
-Enable fal on a running API backend with **Custom Base URL** blank. Use your own fal key and the **Use Fal.ai API** permission. The **Fal Assets** tab asks before each paid request. Supply public HTTPS links that fal can read.
-
-- [Seed3D 3.0](https://fal.ai/models/bytedance/seed3d/v3/api) creates a GLB from a front image with up to five additional views. Choose geometry quality and optional textures. [Texture a GLB](https://fal.ai/models/bytedance/seed3d/v3/texture/api) accepts an untextured GLB under 100 MB and can preserve UVs.
-- [Comfy Tatami](https://fal.ai/models/comfy-org/tatami/image-to-material/api) returns five original PNGs with optional seamless tiling. The height map retains its 16-bit precision.
-
-Save files from the temporary links before they expire. These results stay outside the image gallery. With ThreeD installed, use **Import into ThreeD** to save a GLB to your library. If the browser cannot fetch it, save the file and import it manually. Check fal history before retrying a timed-out request.
-
-### Lyria 4 instrumental edits
-
-With [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) installed, enable **Google** and **EnableLyria** on the same running backend. Leave Custom Base URL blank. Grant **Use Google API** and **Use paid cloud audio**. Each user supplies their own paid Gemini key in the User tab.
-
-Open **Lyria Edit**. Select an instrumental WAV or MP3 you have permission to upload. You can also use **Edit with Lyria** on a Swarm audio result. Choose 3–70 seconds for the initial selection. Reload Swarm after enabling Lyria to refresh tab visibility. Only that selection leaves your browser when you confirm. Google rejects speech, singing and humming. Each confirmed action sends one [Lyria 4 edit](https://ai.google.dev/gemini-api/docs/music-generation?generate-content=true#edit-a-song) to Google and can incur charges. Check billing before retrying a timeout.
-
-Extend or prepend, regenerate a time range within the selection, or change one layer at a time. The result is a stereo MP3. Your file stays intact. Compare takes, undo, download or send a take to desktop AudioLab before closing the page. Up to eight takes and their Google editing state stay in this tab until you clear them, change the selection or leave the page.
-
-### Optional Cloud Audio
-
-With [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) installed and loaded, the paid backend also offers **EnableFalAudio**. Leave **CustomBaseUrl** blank. The audio switch is off by default and works independently of fal image and video models. No local audio engine or running DAW is required.
-
-1. Enable the audio switch and save the backend. Give each intended user both **Use Fal.ai API** and **Use paid cloud audio** permissions. Each user supplies their own fal key in User settings.
-2. In Generate, select a model under **API Models/Fal/Audio**. Enter a prompt, enable the matching group and choose its paid generation button.
-
-   | Model | Controls | What goes to fal |
-   | --- | --- | --- |
-   | [Sound Effects/elevenlabs-v3](https://fal.ai/models/elevenlabs/sound-effects/v3) | Cloud Sound Effects | Description up to 450 characters and duration from 0.5 to 30 seconds |
-   | [Speech/eleven-v4](https://fal.ai/models/elevenlabs/tts/eleven-v4) | Cloud Speech | Text up to 1,000 characters and a preset voice. Billed by character. |
-   | [Music/elevenlabs-v2](https://fal.ai/models/elevenlabs/music/v2) | Cloud Music | Prompt up to 1,000 characters, duration of 3 to 60 whole seconds and optional instrumental mode. Billing rounds up to a whole minute, even for short clips. |
-
-3. Review and confirm one charge. The extension sends the resolved prompt and selected settings with a fixed MP3 output format. No microphone, reference files or custom voice IDs are uploaded. Check the model links for current pricing and terms.
-4. Play the result in Generate or History. **Send to AudioLab** uses the existing handoff. Compressed imports need the DAW's optional audio decoder.
-
-Each confirmation authorizes one paid call. Previews, Generate Forever, presets and the normal Generate button do not authorize paid audio. An interruption or timeout may still incur charges. Check fal history before retrying. The extension never automatically resubmits a failed call.
-
-For direct Generate API clients, send a single saved result with explicit `falsoundapproval` set to `<prefix>:<UTC Unix seconds>:<32 random hex digits>`. For effects use `pay-fal` with `falsoundseconds`. For speech use `pay-fal-speech` with `falspeechvoice` (for example, `Rachel`). For music use `pay-fal-music` with `falmusicseconds` and optional `falinstrumental` (defaults to false). Use a fresh value for each intended charge. The server rejects stale values and deduplicates repeated submissions per user in memory for the approval window (five minutes, with one minute of forward clock skew). Use a synchronized clock. This is separate from session authentication and permissions.
-
 ## Configuration
 ----------------
 
@@ -220,7 +183,7 @@ Parameters are shown/hidden automatically based on which model you select.
 * **Grok:** Aspect Ratio, Output Resolution; video: Duration, Aspect Ratio, Resolution, Generate Audio, Init Image (image-to-video), Reference Image URLs, preset Voices and Last Frame (1.5); Edit and Extend take an Input Video URL
 * **Google:** Aspect Ratio, Image Resolution (Gemini 3)
 * **Fal.ai Image:** Image Size, Aspect Ratio, Resolution, Guidance Scale, Inference Steps, Seed, Output Format, Safety Checker, Negative Prompt, Recraft Style
-* **Fal.ai Video:** Each video model family has its own parameter set with model-specific Duration, Aspect Ratio, Resolution, Generate Audio, and Negative Prompt options. Supported families: Seedance 2.0, Seedance 1.0, Kling, Veo, MiniMax, and generic (Wan, PixVerse, etc.)
+* **Fal.ai Video:** Each video model family has its own parameter set with model-specific Duration, Aspect Ratio, Resolution, Generate Audio, and Negative Prompt options. Supported families: Seedance 2.6, Seedance 2.0, Kling, Veo, MiniMax, and generic (Wan, PixVerse, etc.)
 * **Fal.ai Seedance Ref2V:** Reference Image URLs, Reference Video URLs, Reference Audio URLs (for multi-reference video generation)
 
 ## Architecture
@@ -233,12 +196,12 @@ SwarmUI-API-Backends/
   Backends/
     APIAbstractBackend.cs      -- Base class for API backends
     DynamicAPIBackend.cs       -- Runtime backend that routes to providers
-    APIProviderInit.cs         -- Builds provider metadata from definitions
   Models/
     ModelDefinition.cs         -- Model data structure + fluent builder
     ModelFactory.cs            -- Converts definitions to SwarmUI T2IModel
     APIProviderMetadata.cs     -- Provider metadata + request config
-    APIProviderRegistry.cs     -- Singleton registry of all providers
+    APIProviderRegistry.cs     -- Builds and indexes providers and their models
+    ModelCapabilities.cs       -- Maps models to Generate controls
     IProviderSource.cs         -- Interface for provider sources
   Providers/
     ProviderDefinitions.cs     -- Aggregates all provider definitions
@@ -258,8 +221,8 @@ SwarmUI-API-Backends/
 
 1. Each provider class (e.g., `OpenAI.cs`, `Fal.cs`) implements `IProviderSource` and defines its models
 2. `ProviderDefinitions` aggregates all provider sources into a single list
-3. `APIProviderInit` + `ModelFactory` convert these into SwarmUI-compatible `T2IModel` objects
-4. `DynamicAPIBackend.Init()` registers models only for the providers you enabled
+3. `APIProviderRegistry` and `ModelFactory` convert these into SwarmUI-compatible `T2IModel` objects
+4. `DynamicAPIBackend.Init()` publishes enabled models through Swarm's remote model provider registry
 5. When you generate, `DynamicAPIBackend` routes to the correct provider and uses `RequestBuilder` to call the API
 6. `api-backends.js` controls which parameters are visible based on the selected model's feature flags
 
@@ -274,7 +237,7 @@ This groups all API-backed models under a single top-level folder in the model s
 ## API
 ------
 
-This extension does **not** add brand-new HTTP routes. Instead, it integrates into SwarmUI's existing WebAPI in two places:
+Swarm handles model browsing and generation. The read-only `APIBackendsListModelCapabilities` route tells the browser which controls apply to each model.
 
 ### 1) Model listing and metadata (ModelsAPI)
 
@@ -360,6 +323,8 @@ This extension is licensed under the [MIT License](https://opensource.org/licens
 
 ## Contributing
 --------------
+
+New models must work through Swarm's existing model picker and **Generate** button. Leave out endpoints that require a separate tab or a new output type until Swarm supports them.
 
 Contributions welcome! Please submit Pull Requests or open Issues on the [GitHub repo](https://github.com/HartsyAI/SwarmUI-API-Backends).
 

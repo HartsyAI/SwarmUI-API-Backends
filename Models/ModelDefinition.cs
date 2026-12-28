@@ -8,7 +8,6 @@ public enum ModelModality
 {
     Image,
     Video,
-    Audio,
     Utility
 }
 
@@ -52,11 +51,13 @@ public sealed class ModelDefinition
     /// <summary>Output modality, derived from the <see cref="Family"/> prefix.</summary>
     public ModelModality Modality => Family switch
     {
-        string f when f.StartsWith("audio.") => ModelModality.Audio,
         string f when f.StartsWith("video.") => ModelModality.Video,
         string f when f.StartsWith("utility.") => ModelModality.Utility,
         _ => ModelModality.Image
     };
+
+    /// <summary>Video utilities also return a video, even though they take no text prompt.</summary>
+    public bool ProducesVideo => Modality == ModelModality.Video || Family == "utility.video";
 
     public string GetFullName(string providerPrefix) => $"API Models/{providerPrefix}/{Id}";
 }
@@ -70,10 +71,6 @@ public sealed class ProviderDefinition
     public required string ModelPrefix { get; init; }
 
     public required string BaseUrl { get; init; }
-
-    public string AuthHeaderType { get; init; } = "Bearer";
-
-    public string CustomAuthHeader { get; init; } = "";
 
     public required string ModelClassId { get; init; }
 
@@ -154,8 +151,6 @@ public sealed class ProviderDefinitionBuilder
     private string _name = "";
     private string _modelPrefix = "";
     private string _baseUrl = "";
-    private string _authHeaderType = "Bearer";
-    private string _customAuthHeader = "";
     private string _modelClassId = "";
     private string _modelClassName = "";
     private readonly List<ModelDefinition> _models = [];
@@ -164,19 +159,12 @@ public sealed class ProviderDefinitionBuilder
     public ProviderDefinitionBuilder WithName(string name) { _name = name; return this; }
     public ProviderDefinitionBuilder WithModelPrefix(string prefix) { _modelPrefix = prefix; return this; }
     public ProviderDefinitionBuilder WithBaseUrl(string url) { _baseUrl = url; return this; }
-    public ProviderDefinitionBuilder WithAuthHeader(string type, string customHeader = "")
-    {
-        _authHeaderType = type;
-        _customAuthHeader = customHeader;
-        return this;
-    }
     public ProviderDefinitionBuilder WithModelClass(string id, string name)
     {
         _modelClassId = id;
         _modelClassName = name;
         return this;
     }
-    public ProviderDefinitionBuilder AddModel(ModelDefinition model) { _models.Add(model); return this; }
     public ProviderDefinitionBuilder AddModels(IEnumerable<ModelDefinition> models) { _models.AddRange(models); return this; }
 
     public ProviderDefinition Build()
@@ -193,8 +181,6 @@ public sealed class ProviderDefinitionBuilder
             Name = _name,
             ModelPrefix = _modelPrefix,
             BaseUrl = _baseUrl,
-            AuthHeaderType = _authHeaderType,
-            CustomAuthHeader = _customAuthHeader,
             ModelClassId = _modelClassId,
             ModelClassName = _modelClassName,
             Models = _models.AsReadOnly()

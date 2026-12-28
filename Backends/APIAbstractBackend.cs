@@ -14,8 +14,6 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
 {
     protected static readonly HttpClient HttpClient = NetworkBackendUtils.MakeHttpClient();
 
-    protected readonly HashSet<string> SupportedFeatureSet = [];
-
     /// <summary>Resolve permissions, credentials and request handling together for the selected model.</summary>
     internal abstract (RequestConfig Config, string Key) Authorize(T2IParamInput input);
 
@@ -23,67 +21,21 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
 
     protected abstract HttpRequestMessage CreateHttpRequest(string baseUrl, JObject requestBody, T2IParamInput input, string apiKey);
 
-    /// <summary>Max length a string value may reach in a log before it's replaced by a size marker.</summary>
-    private const int LogElideThreshold = 192;
-
-    /// <summary>Max length of a response body in a log.</summary>
-    private const int LogResponseLimit = 4096;
-
-    /// <summary>Copy of a request body safe to log: long strings (base64 images/videos) become size markers,
-    /// so the schema-relevant fields stay readable.</summary>
-    protected static string SummarizeForLog(JToken token)
+    public override Task<bool> LoadModel(T2IModel model, T2IParamInput input)
     {
-        return Elide(token.DeepClone()).ToString(Newtonsoft.Json.Formatting.None);
-    }
-
-    private static JToken Elide(JToken token)
-    {
-        if (token is JObject obj)
+        if (model is null || Models is null || !Models.TryGetValue("Stable-Diffusion", out List<string> names) || !names.Contains(model.Name))
         {
-            foreach (JProperty prop in obj.Properties())
-            {
-                prop.Value = Elide(prop.Value);
-            }
+            return Task.FromResult(false);
         }
-        else if (token is JArray arr)
-        {
-            for (int i = 0; i < arr.Count; i++)
-            {
-                arr[i] = Elide(arr[i]);
-            }
-        }
-        else if (token.Type == JTokenType.String)
-        {
-            string str = token.ToString();
-            if (str.Length > LogElideThreshold)
-            {
-                string kind = str.StartsWith("data:") ? str[..Math.Min(str.IndexOf(',') + 1, 64)] : "<long string>";
-                return $"{kind} …elided, {str.Length} chars";
-            }
-        }
-        return token;
-    }
-
-    public override async Task<bool> LoadModel(T2IModel model, T2IParamInput input)
-    {
-        try
-        {   
-            CurrentModelName = model.Name;
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Successfully loaded model: {model.Name}");
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Logs.Error($"[APIAbstractBackend] {GetType().Name} - Error loading model: {ex.Message}");
-            return false;
-        }
+        CurrentModelName = model.Name;
+        return Task.FromResult(true);
     }
 
     /// <summary>Determines the media type of a response. The model's declared modality is authoritative, so video models without a "video" key are not labelled as images.</summary>
     protected virtual MediaType DetermineResponseMediaType(JObject responseJson, T2IParamInput input)
     {
         string modelName = input?.Get(T2IParamTypes.Model)?.Name ?? "";
-        if (APIProviderRegistry.TryGetModel(modelName, out ModelDefinition model) && model.Modality == ModelModality.Video)
+        if (APIProviderRegistry.TryGetModel(modelName, out ModelDefinition model) && model.ProducesVideo)
         {
             return MediaType.VideoMp4;
         }
@@ -99,38 +51,20 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
         try
         {
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Starting generation with model: {CurrentModelName}");
-            if (FalAudio.IsSelected(input))
-            {
-                throw new SwarmUserErrorException("Paid audio models require the audio output path.");
-            }
             (RequestConfig config, string apiKey) = Authorize(input);
             string baseUrl = GetBaseUrl(input, config.BaseUrl);
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Using base URL: {baseUrl}");
             JObject requestBody = config.BuildRequest(input);
             using HttpRequestMessage request = CreateHttpRequest(baseUrl, requestBody, input, apiKey);
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - {request.Method} {request.RequestUri}");
-            if (request.Content is not null)
-            {
-                try
-                {
-                    string sent = await request.Content.ReadAsStringAsync();
-                    // Reparse rather than logging requestBody: this is what actually goes on the wire, after any builder post-processing.
-                    Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Request body: {SummarizeForLog(JToken.Parse(sent))}");
-                }
-                catch (Exception ex)
-                {
-                    Logs.Error($"[APIAbstractBackend] {GetType().Name} - Failed to read request content for logging: {ex.Message}");
-                }
-            }
-            HttpResponseMessage response = await HttpClient.SendAsync(request);
-            string responseText = await response.Content.ReadAsStringAsync();
+            using HttpResponseMessage response = await HttpClient.SendAsync(request, input.InterruptToken);
+            string responseText = await response.Content.ReadAsStringAsync(input.InterruptToken);
             if (!response.IsSuccessStatusCode)
             {
                 Logs.Error($"[APIAbstractBackend] {GetType().Name} - API request failed: {response.StatusCode} - {responseText}");
                 throw new Exception($"API request failed: {responseText}");
             }
             Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Received successful response: {response.StatusCode}");
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Response body: {(responseText.Length > LogResponseLimit ? $"{responseText[..LogResponseLimit]}… ({responseText.Length} chars)" : responseText)}");
             JObject responseJson = JObject.Parse(responseText);
             if (responseJson["draft_id"]?.Type == JTokenType.String
                 && APIProviderRegistry.TryGetModel(input.Get(T2IParamTypes.Model)?.Name ?? "", out ModelDefinition selected)
@@ -149,42 +83,5 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
             Logs.Error($"[APIAbstractBackend] {GetType().Name} - Error during generation: {ex.Message}");
             throw;
         }
-    }
-
-    public override async Task GenerateLive(T2IParamInput user_input, string batchId, Action<object> takeOutput)
-    {
-        try
-        {
-            takeOutput(new JObject
-            {
-                ["gen_progress"] = new JObject
-                {
-                    ["batch_index"] = batchId,
-                    ["step"] = 0,
-                    ["total_steps"] = 1
-                }
-            });
-            Image[] results = await Generate(user_input);
-            foreach (Image img in results)
-            {
-                takeOutput(img);
-            }
-        }
-        catch (Exception ex)
-        {
-            Logs.Error($"[APIAbstractBackend] {GetType().Name} - Error during live generation: {ex.Message}");
-            throw;
-        }
-    }
-
-    public override async Task<bool> FreeMemory(bool systemRam)
-    {
-        return true;
-    }
-
-    public override async Task Shutdown()
-    {
-        Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Shutting down backend");
-        Status = BackendStatus.DISABLED;
     }
 }

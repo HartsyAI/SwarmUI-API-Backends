@@ -8,7 +8,6 @@ using SwarmUI.Backends;
 using SwarmUI.Text2Image;
 using SwarmUI.Utils;
 using Hartsy.Extensions.APIBackends.Models;
-using Hartsy.Extensions.APIBackends.Backends;
 
 namespace Hartsy.Extensions.APIBackends.Providers;
 
@@ -20,12 +19,6 @@ public interface IRequestBuilder
 
     /// <summary>Processes the API response and extracts image data.</summary>
     Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null);
-
-    /// <summary>Gets the endpoint URL for the specific model.</summary>
-    string GetEndpointUrl(ModelDefinition model, ProviderDefinition provider, T2IParamInput input);
-
-    /// <summary>Adds authentication headers to the request.</summary>
-    void AddAuthHeaders(HttpRequestMessage request, string apiKey, ProviderDefinition provider);
 }
 
 /// <summary>Factory for getting the appropriate request builder for a provider.</summary>
@@ -50,12 +43,6 @@ public static class RequestBuilderFactory
         }
         throw new ArgumentException($"No request builder found for provider: {providerId}");
     }
-
-    /// <summary>Registers a custom request builder for a provider.</summary>
-    public static void RegisterBuilder(string providerId, IRequestBuilder builder)
-    {
-        _builders[providerId] = builder;
-    }
 }
 
 /// <summary>Base class with common request building functionality.</summary>
@@ -64,27 +51,6 @@ public abstract class BaseRequestBuilder : IRequestBuilder
     protected static readonly HttpClient HttpClient = NetworkBackendUtils.MakeHttpClient();
     public abstract JObject BuildRequest(T2IParamInput input, ModelDefinition model, ProviderDefinition provider);
     public abstract Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null);
-    public virtual string GetEndpointUrl(ModelDefinition model, ProviderDefinition provider, T2IParamInput input)
-    {
-        if (!string.IsNullOrEmpty(model.EndpointOverride))
-        {
-            return model.EndpointOverride;
-        }
-        return provider.BaseUrl;
-    }
-
-    public virtual void AddAuthHeaders(HttpRequestMessage request, string apiKey, ProviderDefinition provider)
-    {
-        if (!string.IsNullOrEmpty(provider.CustomAuthHeader))
-        {
-            request.Headers.TryAddWithoutValidation(provider.CustomAuthHeader, apiKey);
-        }
-        else
-        {
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
-                provider.AuthHeaderType, apiKey);
-        }
-    }
 
     /// <summary>How many images this single API call should return.
     /// Swarm's Images param is the number of separate generation calls it will make - it already loops and
@@ -165,7 +131,7 @@ public sealed class OpenAIRequestBuilder : BaseRequestBuilder
             ["n"] = GetNumImages(input),
             ["size"] = SizeForOpenAIModel(input)
         };
-        if (input.TryGet(SwarmUIAPIBackends.QualityParam_GPTImage1, out string quality))
+        if (input.TryGet(SwarmUIAPIBackends.QualityParam_GPTImage, out string quality))
         {
             // xhigh and max are documented for the 2.5 models only
             request["quality"] = quality is "xhigh" or "max" && !modelName.StartsWith("gpt-image-2.5") ? "high" : quality;
@@ -177,14 +143,14 @@ public sealed class OpenAIRequestBuilder : BaseRequestBuilder
         // Image edits: the edits endpoint takes a JSON images array in place of a source file (see DynamicAPIBackend.GetBaseUrl)
         if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
         {
-            request["images"] = new JArray(new JObject { ["image_url"] = $"data:image/png;base64,{Convert.ToBase64String(initImg.RawData)}" });
+            request["images"] = new JArray(new JObject { ["image_url"] = initImg.AsDataString() });
         }
-        if (input.TryGet(SwarmUIAPIBackends.BackgroundParam_GPTImage1, out string bg)) request["background"] = bg;
-        if (input.TryGet(SwarmUIAPIBackends.ModerationParam_GPTImage1, out string mod)) request["moderation"] = mod;
-        input.TryGet(SwarmUIAPIBackends.OutputFormatParam_GPTImage1, out string format);
+        if (input.TryGet(SwarmUIAPIBackends.BackgroundParam_GPTImage, out string bg)) request["background"] = bg;
+        if (input.TryGet(SwarmUIAPIBackends.ModerationParam_GPTImage, out string mod)) request["moderation"] = mod;
+        input.TryGet(SwarmUIAPIBackends.OutputFormatParam_GPTImage, out string format);
         if (format is not null) request["output_format"] = format;
         // OpenAI only accepts output_compression for jpeg and webp output.
-        if (format is "jpeg" or "webp" && input.TryGet(SwarmUIAPIBackends.OutputCompressionParam_GPTImage1, out int compression)) request["output_compression"] = compression;
+        if (format is "jpeg" or "webp" && input.TryGet(SwarmUIAPIBackends.OutputCompressionParam_GPTImage, out int compression)) request["output_compression"] = compression;
         return request;
     }
 
@@ -260,22 +226,12 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
         return V3AspectRatioMap.TryGetValue(aspect, out string mapped) ? mapped : "1x1";
     }
 
-    private static bool IsV3Model(ModelDefinition model)
-    {
-        string id = model.Id?.ToLowerInvariant() ?? "";
-        return id.Contains("v_3") || id.Contains("v3");
-    }
+    internal static bool IsV3Model(ModelDefinition model) => model.Id == "V_3";
 
-    private static bool IsV4Model(ModelDefinition model)
-    {
-        string id = model.Id?.ToLowerInvariant() ?? "";
-        return id.Contains("v_4") || id.Contains("v4");
-    }
+    internal static bool IsV4Model(ModelDefinition model) => model.Id == "V_4";
 
     /// <summary>Ideogram 4.5 / 4.6 use the /v2 API, which is multipart with lowercase enums.</summary>
-    public static bool IsV46Model(ModelDefinition model) => IsV46Id(model.Id);
-
-    public static bool IsV46Id(string id) => id is not null && id.StartsWith("ideogram-4-", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsV46Model(ModelDefinition model) => model.Id.StartsWith("ideogram-4-", StringComparison.Ordinal);
 
     /// <summary>Magic prompt values differ in case: v1 takes AUTO/ON/OFF, v2 takes auto/on/off.</summary>
     private static string MagicPromptV2(T2IParamInput input)
@@ -367,14 +323,14 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
         string magic = "AUTO";
         if (input.TryGet(SwarmUIAPIBackends.MagicPromptParam_Ideogram, out string magicParam)) magic = magicParam;
         requestBody[magicKey] = magic;
-        if (input.TryGet(SwarmUIAPIBackends.StyleTypeParam_Ideogram, out string style) && !string.IsNullOrEmpty(style)) requestBody["style_type"] = style;
+        if (input.TryGet(SwarmUIAPIBackends.StyleParam_Ideogram, out string style) && !string.IsNullOrEmpty(style)) requestBody["style_type"] = style;
         if (input.TryGet(T2IParamTypes.Seed, out long seed) && seed >= 0) requestBody["seed"] = (int)seed;
         // Edits do not accept aspect ratio or negative prompt
         if (!isEdit)
         {
             if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_Ideogram, out string aspect)) requestBody["aspect_ratio"] = isV3 ? MapAspectRatioV3(aspect) : MapAspectRatioLegacy(aspect);
             bool supportsNegative = isV3 || LegacyNegativePromptModels.Contains(model.Id);
-            if (supportsNegative && input.TryGet(SwarmUIAPIBackends.NegativePromptParam_Ideogram, out string negPrompt) && !string.IsNullOrEmpty(negPrompt))
+            if (supportsNegative && input.TryGet(T2IParamTypes.NegativePrompt, out string negPrompt) && !string.IsNullOrEmpty(negPrompt))
                 requestBody["negative_prompt"] = negPrompt;
         }
         // Color palette (V2+ only, handled by feature flag); legacy /edit does not accept it
@@ -403,11 +359,6 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
         return new JObject { ["image_request"] = requestBody };
     }
 
-    public override void AddAuthHeaders(HttpRequestMessage request, string apiKey, ProviderDefinition provider)
-    {
-        request.Headers.TryAddWithoutValidation("Api-Key", apiKey);
-    }
-
     public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
     {
         JArray data = response["data"] as JArray;
@@ -433,45 +384,45 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         }
         string modelId = model.Id;
         bool isFlux3 = modelId is "flux-3.1-image" or "flux-3-image" or "flux-3-image-klein";
-        bool usesAspectRatio = isFlux3 || modelId is "flux-pro-1.1-ultra" or "flux-kontext-pro" or "flux-kontext-max";
+        bool usesAspectRatio = ModelCapabilities.UsesBflAspectRatio(model);
         JObject request = new()
         {
             ["prompt"] = input.Get(T2IParamTypes.Prompt)
         };
         if (usesAspectRatio)
         {
-            if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_BlackForest, out string aspectRatio) && aspectRatio != "Custom"
+            if (input.TryGet(T2IParamTypes.AspectRatio, out string aspectRatio) && aspectRatio != "Custom"
                 && (!isFlux3 || Flux3AspectRatios.Contains(aspectRatio)))
                 request["aspect_ratio"] = aspectRatio;
         }
         else
         {
-            if (input.TryGet(SwarmUIAPIBackends.WidthParam_BlackForest, out int width)) request["width"] = width;
-            if (input.TryGet(SwarmUIAPIBackends.HeightParam_BlackForest, out int height)) request["height"] = height;
+            if (input.TryGet(T2IParamTypes.Width, out int width)) request["width"] = width;
+            if (input.TryGet(T2IParamTypes.Height, out int height)) request["height"] = height;
         }
         if (isFlux3)
         {
             BuildFlux3ImageRequest(input, request, modelId);
             return request;
         }
-        if (input.TryGet(SwarmUIAPIBackends.SafetyTolerance_BlackForest, out int safety)) request["safety_tolerance"] = safety;
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_BlackForest, out long seed) && seed >= 0) request["seed"] = seed;
+        if (input.TryGet(SwarmUIAPIBackends.SafetyParam_BlackForest, out int safety)) request["safety_tolerance"] = safety;
+        if (input.TryGet(T2IParamTypes.Seed, out long seed) && seed >= 0) request["seed"] = seed;
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_BlackForest, out string format)) request["output_format"] = format;
         if (modelId is "flux-dev")
         {
             if (input.TryGet(SwarmUIAPIBackends.GuidanceParam_BlackForest, out double guidance)) request["guidance"] = guidance;
-            if (input.TryGet(SwarmUIAPIBackends.StepsParam_BlackForest, out int steps)) request["steps"] = steps;
+            if (input.TryGet(T2IParamTypes.Steps, out int steps)) request["steps"] = steps;
         }
         else if (modelId is "flux-2-flex")
         {
             if (input.TryGet(SwarmUIAPIBackends.GuidanceParam_Flux2Flex, out double flexGuidance)) request["guidance"] = Math.Clamp(flexGuidance, 1.5, 10);
-            if (input.TryGet(SwarmUIAPIBackends.StepsParam_BlackForest, out int flexSteps)) request["steps"] = Math.Clamp(flexSteps, 1, 50);
+            if (input.TryGet(T2IParamTypes.Steps, out int flexSteps)) request["steps"] = Math.Clamp(flexSteps, 1, 50);
         }
         // Prompt upsampling: FLUX.1 and FLUX.2 [flex] take prompt_upsampling; FLUX.2 [pro] and [max] take disable_pup;
         // klein has no upsampling.
         if (!modelId.StartsWith("flux-2-"))
         {
-            if (input.TryGet(SwarmUIAPIBackends.PromptUpsampling_BlackForest, out bool upsample)) request["prompt_upsampling"] = upsample;
+            if (input.TryGet(SwarmUIAPIBackends.PromptEnhanceParam_BlackForest, out bool upsample)) request["prompt_upsampling"] = upsample;
         }
         else if (input.TryGet(SwarmUIAPIBackends.PromptUpsamplingParam_Flux2, out bool flux2Upsample))
         {
@@ -485,7 +436,7 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         // Image input: use core Swarm InitImage, sent as input_image (Kontext, FLUX.2) or image_prompt (FLUX 1.1, Dev)
         if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
         {
-            string base64Image = Convert.ToBase64String(initImg.RawData);
+            string base64Image = initImg.AsBase64;
             if (modelId is "flux-kontext-pro" or "flux-kontext-max" or "flux-2-pro" or "flux-2-max" or "flux-2-flex" or "flux-2-klein-9b" or "flux-2-klein-4b")
             {
                 request["input_image"] = base64Image;
@@ -522,15 +473,15 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_BlackForest, out string format) && format is "jpeg" or "png") request["output_format"] = format;
         if (modelId == "flux-3-image-klein")
         {
-            if (input.TryGet(SwarmUIAPIBackends.SeedParam_BlackForest, out long seed) && seed >= 0) request["seed"] = seed;
+            if (input.TryGet(T2IParamTypes.Seed, out long seed) && seed >= 0) request["seed"] = seed;
         }
-        else if (input.TryGet(SwarmUIAPIBackends.SafetyTolerance_BlackForest, out int safety))
+        else if (input.TryGet(SwarmUIAPIBackends.SafetyParam_BlackForest, out int safety))
         {
             request["safety_tolerance"] = Math.Clamp(safety, 0, 4);
         }
         if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
         {
-            JArray images = new(Convert.ToBase64String(initImg.RawData));
+            JArray images = new(initImg.AsBase64);
             if (UrlList(input, SwarmUIAPIBackends.RefImageUrlsParam) is JArray extras)
             {
                 foreach (JToken extra in extras)
@@ -558,7 +509,7 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         {
             // A single opening frame is sent as one base64 string; the array form is only for timestamped [seconds, image] pairs.
             request["mode"] = "i2v";
-            request["keyframes"] = Convert.ToBase64String(initImg.RawData);
+            request["keyframes"] = initImg.AsBase64;
         }
         else
         {
@@ -574,16 +525,6 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["generate_audio"] = audio;
         if (input.TryGet(SwarmUIAPIBackends.SafetyToleranceParam_Flux3, out int safety)) request["safety_tolerance"] = safety;
         return request;
-    }
-
-    public override string GetEndpointUrl(ModelDefinition model, ProviderDefinition provider, T2IParamInput input)
-    {
-        return $"{provider.BaseUrl}/v1/{model.Id}";
-    }
-
-    public override void AddAuthHeaders(HttpRequestMessage request, string apiKey, ProviderDefinition provider)
-    {
-        request.Headers.TryAddWithoutValidation("x-key", apiKey);
     }
 
     public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
@@ -611,7 +552,7 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
             using HttpRequestMessage pollRequest = new(HttpMethod.Get, pollingUrl);
             pollRequest.Headers.TryAddWithoutValidation("x-key", apiKey);
             pollRequest.Headers.TryAddWithoutValidation("accept", "application/json");
-            HttpResponseMessage pollResponse = await HttpClient.SendAsync(pollRequest);
+            using HttpResponseMessage pollResponse = await HttpClient.SendAsync(pollRequest);
             string content = await pollResponse.Content.ReadAsStringAsync();
             JObject result = JObject.Parse(content);
             string status = result["status"]?.ToString();
@@ -675,7 +616,7 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
         if (hasImage)
         {
             // Image-to-video: the image becomes the first frame and fixes the aspect ratio
-            request["image"] = new JObject { ["url"] = $"data:image/png;base64,{Convert.ToBase64String(initImg.RawData)}" };
+            request["image"] = new JObject { ["url"] = initImg.AsDataString() };
         }
         else if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_GrokVideo, out string aspect) && !string.IsNullOrEmpty(aspect))
         {
@@ -718,7 +659,7 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
             await Task.Delay(delayMs);
             using HttpRequestMessage poll = new(HttpMethod.Get, VideoPollUrl + Uri.EscapeDataString(requestId));
             poll.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
-            HttpResponseMessage pollResponse = await HttpClient.SendAsync(poll);
+            using HttpResponseMessage pollResponse = await HttpClient.SendAsync(poll);
             string content = await pollResponse.Content.ReadAsStringAsync();
             if (!pollResponse.IsSuccessStatusCode)
             {
@@ -764,8 +705,7 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
         // Image editing: the edits endpoint takes the source image as an object (see DynamicAPIBackend.GetBaseUrl)
         if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
         {
-            string base64Image = Convert.ToBase64String(initImg.RawData);
-            request["image"] = new JObject { ["url"] = $"data:image/png;base64,{base64Image}" };
+            request["image"] = new JObject { ["url"] = initImg.AsDataString() };
         }
         return request;
     }
@@ -817,7 +757,7 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
         JArray items = [];
         if (input.TryGet(T2IParamTypes.InitImage, out Image startImage) && startImage?.RawData is not null)
         {
-            items.Add(new JObject { ["type"] = "image", ["data"] = Convert.ToBase64String(startImage.RawData), ["mime_type"] = "image/png" });
+            items.Add(new JObject { ["type"] = "image", ["data"] = startImage.AsBase64, ["mime_type"] = startImage.Type.MimeType });
         }
         items.Add(new JObject { ["type"] = "text", ["text"] = input.Get(T2IParamTypes.Prompt) });
         JObject format = new() { ["type"] = "video" };
@@ -839,12 +779,12 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
         JArray parts = new() { new JObject { ["text"] = input.Get(T2IParamTypes.Prompt) } };
         if (input.TryGet(T2IParamTypes.InitImage, out Image initImg) && initImg?.RawData is not null)
         {
-            string base64Image = Convert.ToBase64String(initImg.RawData);
+            string base64Image = initImg.AsBase64;
             parts.Insert(0, new JObject
             {
                 ["inlineData"] = new JObject
                 {
-                    ["mimeType"] = "image/png",
+                    ["mimeType"] = initImg.Type.MimeType,
                     ["data"] = base64Image
                 }
             });
@@ -882,11 +822,6 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
             ["contents"] = new JArray { new JObject { ["parts"] = parts } },
             ["generationConfig"] = genConfig
         };
-    }
-
-    public override string GetEndpointUrl(ModelDefinition model, ProviderDefinition provider, T2IParamInput input)
-    {
-        return model.Modality == ModelModality.Video ? InteractionsUrl : $"{provider.BaseUrl}/{model.Id}:generateContent";
     }
 
     public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
@@ -946,35 +881,20 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
 
     private static readonly Dictionary<string, FamilyBuilder> Families = new()
     {
-        ["audio.fal_sfx"] = (i, r, m) =>
-        {
-            r["text"] = i.Get(T2IParamTypes.Prompt);
-            r["duration_seconds"] = i.Get(FalAudio.Duration);
-        },
-        ["audio.fal_speech"] = (i, r, m) =>
-        {
-            r["text"] = i.Get(T2IParamTypes.Prompt);
-            r["voice"] = i.Get(FalAudio.Voice);
-        },
-        ["audio.fal_music"] = (i, r, m) =>
-        {
-            r["prompt"] = i.Get(T2IParamTypes.Prompt);
-            r["music_length_ms"] = i.Get(FalAudio.MusicSeconds) * 1000;
-            r["force_instrumental"] = i.Get(FalAudio.Instrumental, false);
-        },
-        ["image.standard"] = (i, r, m) => BuildStandardImageParams(i, r),
-        ["image.flux2"] = (i, r, m) => BuildFlux2ImageParams(i, r),
-        ["image.flux2_edit"] = (i, r, m) => BuildFlux2EditParams(i, r, sampling: false, batch: false, expansion: false),
-        ["image.flux2_edit_flex"] = (i, r, m) => BuildFlux2EditParams(i, r, sampling: true, batch: false, expansion: false),
-        ["image.flux2_edit_dev"] = (i, r, m) => BuildFlux2EditParams(i, r, sampling: true, batch: true, expansion: true),
-        ["image.qwen2"] = (i, r, m) => BuildQwen2ImageParams(i, r),
-        ["image.zimage"] = (i, r, m) => BuildZImageParams(i, r),
+        ["image.standard"] = BuildStandardImageParams,
+        ["image.flux2"] = BuildStandardImageParams,
+        ["image.flux2_flex"] = BuildStandardImageParams,
+        ["image.flux2_dev"] = BuildStandardImageParams,
+        ["image.flux2_klein"] = BuildStandardImageParams,
+        ["image.flux2_fast"] = BuildStandardImageParams,
+        ["image.qwen3"] = BuildStandardImageParams,
+        ["image.zimage"] = BuildStandardImageParams,
         ["image.nanobanana2"] = (i, r, m) => BuildNanoBanana2Params(i, r),
-        ["image.aspect"] = (i, r, m) => BuildAspectRatioImageParams(i, r, m.Id),
-        ["image.aspect_res"] = (i, r, m) => BuildAspectRatioImageParams(i, r, m.Id),
+        ["image.aspect"] = BuildAspectRatioImageParams,
+        ["image.aspect_res"] = BuildAspectRatioImageParams,
         // Edit endpoints whose schema differs from image.standard: a required mask_url, or 'instruction' in place of 'prompt'.
-        ["image.mask_edit"] = (i, r, m) => BuildMaskEditImageParams(i, r, m),
-        ["image.bria_edit"] = (i, r, m) => BuildBriaEditParams(i, r, m),
+        ["image.mask_edit"] = BuildMaskEditImageParams,
+        ["image.bria_edit"] = BuildBriaEditParams,
         ["image.recraft"] = (i, r, m) => BuildRecraftImageParams(i, r),
         ["image.recraft4"] = (i, r, m) => BuildRecraft4ImageParams(i, r),
         ["image.nanobanana21"] = (i, r, m) => BuildNanoBanana21Params(i, r),
@@ -991,9 +911,9 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         ["video.kling4"] = (i, r, m) => BuildKling4VideoParams(i, r, aspect: true),
         ["video.kling4_i2v"] = (i, r, m) => BuildKling4VideoParams(i, r, aspect: false),
         ["video.veo"] = (i, r, m) => BuildVeoVideoParams(i, r),
-        ["video.veo_ref"] = (i, r, m) => BuildVeoRefVideoParams(i, r, m),
+        ["video.veo_ref"] = BuildVeoRefVideoParams,
         ["video.minimax"] = (i, r, m) => BuildMiniMaxVideoParams(i, r),
-        ["video.grok"] = (i, r, m) => BuildGrokVideoParams(i, r),
+        ["video.grok"] = BuildGrokVideoParams,
         ["video.wan3"] = (i, r, m) => BuildWan3VideoParams(i, r, endImage: false),
         ["video.wan3_i2v"] = (i, r, m) => BuildWan3VideoParams(i, r, endImage: true),
         ["video.vidu4"] = (i, r, m) => BuildVidu4VideoParams(i, r),
@@ -1016,8 +936,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         ["video.kling4_ref"] = (i, r, m) => BuildKling4RefVideoParams(i, r),
         ["video.vidu4_ref"] = (i, r, m) => BuildVidu4RefVideoParams(i, r),
         ["video.omni_ref"] = (i, r, m) => BuildOmniRefVideoParams(i, r),
-        ["image.flux2_fast"] = (i, r, m) => BuildFlux2FastImageParams(i, r),
-        ["image.flux2_fast_edit"] = (i, r, m) => BuildFlux2EditParams(i, r, sampling: false, batch: true, expansion: true),
         ["image.krea3"] = (i, r, m) => BuildKrea3ImageParams(i, r),
         ["image.mai"] = (i, r, m) => BuildMaiImageParams(i, r, edit: false),
         ["image.mai_edit"] = (i, r, m) => BuildMaiImageParams(i, r, edit: true),
@@ -1028,16 +946,8 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         ["image.h3img_edit"] = (i, r, m) => BuildH3ImageParams(i, r, edit: true),
         ["image.fibo2"] = (i, r, m) => BuildFibo2ImageParams(i, r, edit: false),
         ["image.fibo2_edit"] = (i, r, m) => BuildFibo2ImageParams(i, r, edit: true),
-        ["video.grok_edit"] = (i, r, m) => BuildGrokVideoEditParams(i, r, m),
-        ["video.seedance1"] = (i, r, m) => BuildSeedance1VideoParams(i, r),
-        ["video.seedance2"] = (i, r, m) =>
-        {
-            BuildSeedance2VideoParams(i, r);
-            if (m.ExtraFlags.Contains("fal_seedance_ref_params"))
-            {
-                AddReferenceUrls(i, r, "image_urls", "video_urls", "audio_urls");
-            }
-        },
+        ["video.grok_edit"] = BuildGrokVideoEditParams,
+        ["video.seedance2"] = BuildSeedanceVideoParams,
         ["video.wan22"] = (i, r, m) => BuildWan22VideoParams(i, r),
         ["video.pixverse"] = (i, r, m) => BuildPixVerseVideoParams(i, r),
         ["video.ltx2"] = (i, r, m) => BuildLtx2VideoParams(i, r),
@@ -1053,10 +963,10 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         ["video.h3_i2v"] = (i, r, m) => BuildH3VideoParams(i, r, aspect: null, endImage: true, refs: false),
         ["video.h3_ref"] = (i, r, m) => BuildH3VideoParams(i, r, aspect: SwarmUIAPIBackends.AspectRatioParam_H3Ref, endImage: false, refs: true),
         ["video.kling_turbo"] = (i, r, m) => BuildKlingTurboVideoParams(i, r),
-        ["video.seedance25"] = (i, r, m) => BuildSeedance25VideoParams(i, r, m, endImage: false),
-        ["video.seedance25_i2v"] = (i, r, m) => BuildSeedance25VideoParams(i, r, m, endImage: true),
-        ["utility.image"] = (i, r, m) => BuildUtilityImageParams(i, r),
-        ["utility.video"] = (i, r, m) => BuildUtilityVideoParams(i, r)
+        ["video.seedance25"] = BuildSeedanceVideoParams,
+        ["video.seedance25_i2v"] = BuildSeedanceVideoParams,
+        ["utility.image"] = BuildUtilityParams,
+        ["utility.video"] = BuildUtilityParams
     };
 
     public override JObject BuildRequest(T2IParamInput input, ModelDefinition model, ProviderDefinition provider)
@@ -1066,20 +976,20 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
             throw new Exception($"Fal model '{model.Id}' declares unknown param family '{model.Family}'");
         }
         JObject request = [];
-        if (model.Modality == ModelModality.Audio)
-        {
-            buildFamily(input, request, model);
-            request["output_format"] = "mp3_44100_128";
-            return request;
-        }
         if (model.Modality != ModelModality.Utility)
         {
             request["prompt"] = input.Get(T2IParamTypes.Prompt);
         }
+        if (ModelCapabilities.SupportsSeed(model) && input.TryGet(T2IParamTypes.Seed, out long seed) && seed >= 0)
+        {
+            request["seed"] = seed;
+        }
         AttachInputMedia(input, request, model);
         buildFamily(input, request, model);
-        // Videos are polled rather than returned inline, so sync_mode only applies to image/utility results.
-        if (model.Modality != ModelModality.Video)
+        // Prefer inline results where fal accepts sync_mode. Other routes return download URLs.
+        if (!model.ProducesVideo && model.Family is not ("image.recraft" or "image.recraft4" or "image.uni1" or "image.uni1_edit")
+            && model.EndpointOverride is not ("fal-ai/minimax/image-01" or "fal-ai/topaz/upscale/image" or "fal-ai/creative-upscaler"
+                or "fal-ai/esrgan" or "fal-ai/ben/v2/image" or "fal-ai/codeformer"))
         {
             request["sync_mode"] = true;
         }
@@ -1095,89 +1005,54 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         }
         if (!input.TryGet(T2IParamTypes.InitImage, out Image img) || img?.RawData is null)
         {
+            // Muse can also receive its entire image list through reference URLs.
+            if (model.Modality != ModelModality.Video && model.Family != "image.muse2")
+            {
+                throw new SwarmUserErrorException($"{model.Title} requires an Init Image.");
+            }
             return;
         }
-        string dataUrl = $"data:image/png;base64,{Convert.ToBase64String(img.RawData)}";
-        request["image_url"] = dataUrl;
-        if (model.Modality == ModelModality.Image)
+        string dataUrl = img.AsDataString();
+        // Video and Muse builders fold image_url into the reference list when appropriate.
+        if (model.Modality != ModelModality.Image || model.Family is "image.mask_edit" or "image.bria_edit" or "image.uni1_edit" or "image.muse2"
+            || model.EndpointOverride is "fal-ai/flux-pro/kontext" or "fal-ai/flux-pro/kontext/max"
+                or "fal-ai/flux-kontext-lora" or "fal-ai/kling-image/v3/image-to-image")
+        {
+            request["image_url"] = dataUrl;
+        }
+        else
         {
             request["image_urls"] = new JArray(dataUrl);
         }
     }
 
-    /// <summary>Standard Fal image params: image_size, guidance, steps, seed, safety_checker, output_format, negative_prompt.</summary>
-    private static void BuildStandardImageParams(T2IParamInput input, JObject request)
+    private static void BuildStandardImageParams(T2IParamInput input, JObject request, ModelDefinition model)
     {
-        if (input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string imageSize)) request["image_size"] = imageSize;
-        else request["image_size"] = "landscape_4_3";
-        request["num_images"] = GetNumImages(input);
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
-        if (input.TryGet(SwarmUIAPIBackends.GuidanceScaleParam_Fal, out double guidance)) request["guidance_scale"] = guidance;
-        if (input.TryGet(SwarmUIAPIBackends.NumInferenceStepsParam_Fal, out int steps)) request["num_inference_steps"] = steps;
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safety)) request["enable_safety_checker"] = safety;
-        // Negative prompt: SD, HiDream, Qwen, Sana, Lumina, Kolors, Playground
-        if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalImage, out string negPrompt) && !string.IsNullOrEmpty(negPrompt))
-            request["negative_prompt"] = negPrompt;
-    }
-
-    /// <summary>FLUX.2 image models: image_size, seed, output_format, safety. No batch, steps, guidance
-    /// or negative prompt - the endpoint declares none of them.</summary>
-    private static void BuildFlux2ImageParams(T2IParamInput input, JObject request)
-    {
-        request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "landscape_4_3";
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyToleranceParam_Flux2, out int tolerance)) request["safety_tolerance"] = tolerance;
-    }
-
-    /// <summary>FLUX.2 editing. All variants take image_urls plus an auto-capable image_size, seed and safety;
-    /// flex and dev additionally take steps and guidance, and dev alone takes a batch count.</summary>
-    private static void BuildFlux2EditParams(T2IParamInput input, JObject request, bool sampling, bool batch, bool expansion)
-    {
-        Put(input, request, "image_size", SwarmUIAPIBackends.ImageSizeParam_Flux2Edit);
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyToleranceParam_Flux2, out int tolerance)) request["safety_tolerance"] = tolerance;
-        if (sampling)
+        List<string> flags = ModelCapabilities.FlagsFor(model);
+        if (flags.Contains("fal_img_size"))
         {
-            if (input.TryGet(SwarmUIAPIBackends.GuidanceScaleParam_Fal, out double guidance)) request["guidance_scale"] = guidance;
-            if (input.TryGet(SwarmUIAPIBackends.NumInferenceStepsParam_Fal, out int steps)) request["num_inference_steps"] = steps;
+            request["image_size"] = input.Get(SwarmUIAPIBackends.ImageSizeParam_Fal, model.Family == "image.qwen3" ? "square_hd" : "landscape_4_3");
         }
-        if (batch)
+        else if (flags.Contains("fal_flux2_edit_params"))
         {
-            // dev caps at 4 input images and accepts a batch count; the others return exactly one.
-            request["num_images"] = Math.Min(GetNumImages(input), 4);
+            Put(input, request, "image_size", SwarmUIAPIBackends.ImageSizeParam_Flux2Edit);
         }
-        if (expansion && input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
-        // These endpoints require image_urls; image_url is not part of their schema.
-        request.Remove("image_url");
-    }
-
-    /// <summary>Qwen Image 2.0: image_size, batch, seed, negative prompt, prompt expansion. No steps or guidance.</summary>
-    private static void BuildQwen2ImageParams(T2IParamInput input, JObject request)
-    {
-        request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "square_hd";
-        request["num_images"] = GetNumImages(input);
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
-        if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalImage, out string neg) && !string.IsNullOrEmpty(neg)) request["negative_prompt"] = neg;
-        if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
-    }
-
-    /// <summary>Z-Image Turbo: image_size, batch, steps, seed. No guidance or negative prompt.</summary>
-    private static void BuildZImageParams(T2IParamInput input, JObject request)
-    {
-        request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "landscape_4_3";
-        request["num_images"] = GetNumImages(input);
-        if (input.TryGet(SwarmUIAPIBackends.NumInferenceStepsParam_Fal, out int steps)) request["num_inference_steps"] = steps;
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
-        if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
+        if (flags.Contains("fal_aspect_image") && input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspect) && aspect != "auto")
+            request["aspect_ratio"] = aspect;
+        if (ModelCapabilities.SupportsBatch(model))
+        {
+            int count = GetNumImages(input);
+            request["num_images"] = model.Family.StartsWith("image.flux2") ? Math.Min(count, 4) : count;
+        }
+        if (ModelCapabilities.SupportsGuidance(flags) && input.TryGet(T2IParamTypes.CFGScale, out double guidance)) request["guidance_scale"] = guidance;
+        if (ModelCapabilities.SupportsSteps(flags) && input.TryGet(T2IParamTypes.Steps, out int steps)) request["num_inference_steps"] = steps;
+        if (flags.Contains("fal_img_format")) Put(input, request, "output_format", SwarmUIAPIBackends.OutputFormatParam_Fal);
+        if (flags.Contains("fal_aspect_format")) Put(input, request, "output_format", SwarmUIAPIBackends.OutputFormatParam_FalAspect);
+        if (flags.Contains("fal_img_safety") && input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safety)) request["enable_safety_checker"] = safety;
+        if (flags.Contains("fal_flux2_params") && input.TryGet(SwarmUIAPIBackends.SafetyToleranceParam_Flux2, out int tolerance)) request["safety_tolerance"] = tolerance;
+        if (flags.Contains("fal_prompt_expansion") && input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
+        if (model.Family is "image.standard" or "image.qwen3" && input.TryGet(T2IParamTypes.NegativePrompt, out string neg) && !string.IsNullOrEmpty(neg))
+            request["negative_prompt"] = neg;
     }
 
     /// <summary>Nano Banana 2: extended aspect list, 0.5K-4K resolution, plus reasoning and web-search controls.</summary>
@@ -1188,38 +1063,40 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "thinking_level", SwarmUIAPIBackends.ThinkingLevelParam_NB2);
         Put(input, request, "system_prompt", SwarmUIAPIBackends.SystemPromptParam_NB2);
         request["num_images"] = GetNumImages(input);
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_FalAspect, out string format)) request["output_format"] = format;
         if (input.TryGet(SwarmUIAPIBackends.SafetyToleranceParam_NB2, out int tolerance)) request["safety_tolerance"] = tolerance;
         if (input.TryGet(SwarmUIAPIBackends.WebSearchParam_NB2, out bool search)) request["enable_web_search"] = search;
     }
 
     /// <summary>Aspect ratio models: FLUX Ultra, Kling Image, Nano Banana. Use aspect_ratio + resolution instead of image_size.</summary>
-    private static void BuildAspectRatioImageParams(T2IParamInput input, JObject request, string modelId)
+    private static void BuildAspectRatioImageParams(T2IParamInput input, JObject request, ModelDefinition model)
     {
         if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspectRatio) && aspectRatio != "auto")
             request["aspect_ratio"] = aspectRatio;
-        if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_FalImage, out string resolution))
+        if (model.Family == "image.aspect_res" && input.TryGet(SwarmUIAPIBackends.ResolutionParam_FalImage, out string resolution))
             request["resolution"] = resolution;
         request["num_images"] = GetNumImages(input);
-        // Seed: supported by FLUX Ultra, Nano Banana (NOT Kling Image)
-        if (!modelId.StartsWith("Kling/"))
+        if (model.EndpointOverride == "fal-ai/minimax/image-01")
         {
-            if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
+            if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
         }
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_FalAspect, out string format)) request["output_format"] = format;
+        else
+        {
+            Put(input, request, "output_format", SwarmUIAPIBackends.OutputFormatParam_FalAspect);
+        }
     }
 
     /// <summary>Converts the Mask Image param to a data URL, or null when none is set.</summary>
     private static string MaskDataUrl(T2IParamInput input)
         => input.TryGet(T2IParamTypes.MaskImage, out Image mask) && mask?.RawData is not null
-            ? $"data:image/png;base64,{Convert.ToBase64String(mask.RawData)}" : null;
+            ? mask.AsDataString() : null;
 
-    /// <summary>Ideogram V3 Edit on fal: the standard image params plus a mask_url, which the endpoint requires.</summary>
     private static void BuildMaskEditImageParams(T2IParamInput input, JObject request, ModelDefinition model)
     {
-        BuildStandardImageParams(input, request);
-        request["mask_url"] = MaskDataUrl(input) ?? throw new Exception($"{model.Title} requires a Mask Image to mark the area to edit.");
+        request["mask_url"] = MaskDataUrl(input) ?? throw new SwarmUserErrorException($"{model.Title} requires a Mask Image to mark the area to edit.");
+        request["num_images"] = GetNumImages(input);
+        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safety)) request["enable_safety_checker"] = safety;
+        if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
     }
 
     /// <summary>Bria FIBO Edit: takes 'instruction' instead of 'prompt', plus an optional mask_url and steps_num.</summary>
@@ -1227,7 +1104,9 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
     {
         if (request.Remove("prompt", out JToken prompt)) request["instruction"] = prompt;
         if (MaskDataUrl(input) is string mask) request["mask_url"] = mask;
-        if (input.TryGet(SwarmUIAPIBackends.NumInferenceStepsParam_Fal, out int steps)) request["steps_num"] = steps;
+        if (input.TryGet(T2IParamTypes.CFGScale, out double guidance)) request["guidance_scale"] = guidance;
+        if (input.TryGet(T2IParamTypes.Steps, out int steps)) request["steps_num"] = steps;
+        Put(input, request, "negative_prompt", T2IParamTypes.NegativePrompt);
     }
 
     /// <summary>Recraft V4.1: image_size only. The V3 style presets are not part of its schema.</summary>
@@ -1254,7 +1133,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspect) && aspect != "9:21") request["aspect_ratio"] = aspect;
         if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_FalImage, out string resolution)) request["resolution"] = resolution.ToLowerInvariant();
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_FalAspect, out string format) && format is "jpeg" or "png") request["output_format"] = format;
-        request.Remove("image_url");
     }
 
     /// <summary>Kling 4.0: integer duration (3-30), aspect_ratio on text-to-video, and start_image_url on image-to-video.
@@ -1281,16 +1159,14 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
             request["style"] = style;
     }
 
-    /// <summary>Bria FIBO: aspect_ratio + steps_num + guidance_scale + negative_prompt + seed. Uses non-standard param name 'steps_num'.</summary>
+    /// <summary>Bria FIBO: aspect_ratio + steps_num + negative_prompt + seed. Uses non-standard param name 'steps_num'.</summary>
     private static void BuildBriaImageParams(T2IParamInput input, JObject request)
     {
         if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspectRatio) && aspectRatio != "auto")
             request["aspect_ratio"] = aspectRatio;
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
-        if (input.TryGet(SwarmUIAPIBackends.GuidanceScaleParam_Fal, out double guidance)) request["guidance_scale"] = guidance;
         // Bria uses 'steps_num' instead of standard 'num_inference_steps'
-        if (input.TryGet(SwarmUIAPIBackends.NumInferenceStepsParam_Fal, out int steps)) request["steps_num"] = steps;
-        if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalImage, out string negPrompt) && !string.IsNullOrEmpty(negPrompt))
+        if (input.TryGet(T2IParamTypes.Steps, out int steps)) request["steps_num"] = steps;
+        if (input.TryGet(T2IParamTypes.NegativePrompt, out string negPrompt) && !string.IsNullOrEmpty(negPrompt))
             request["negative_prompt"] = negPrompt;
     }
 
@@ -1360,10 +1236,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         {
             request["negative_prompt"] = negPrompt;
         }
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0)
-        {
-            request["seed"] = seed;
-        }
     }
 
     /// <summary>MiniMax Hailuo: duration (string: 6,10). NO: aspect_ratio, resolution, generate_audio, negative_prompt, seed</summary>
@@ -1389,7 +1261,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Wan25);
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Wan25);
         AddWanShared(input, request);
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>Wan 2.6 i2v: resolution (720p/1080p), duration (5/10/15), audio_url, multi_shots, negative, seed. No aspect.</summary>
@@ -1399,7 +1271,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Wan2x);
         AddWanShared(input, request);
         if (input.TryGet(SwarmUIAPIBackends.MultiShotsParam_Wan, out bool multi)) request["multi_shots"] = multi;
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>Wan 2.7 t2v/i2v: duration (2-15), resolution (720p/1080p), audio_url, negative, seed.
@@ -1411,7 +1283,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Wan2x);
         if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
         AddWanShared(input, request);
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>Wan 2.7 reference-to-video: reference_image_urls / reference_video_urls arrays, aspect, resolution,
@@ -1423,19 +1295,19 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Wan2x);
         AddReferenceUrls(input, request, "reference_image_urls", "reference_video_urls", null);
         if (input.TryGet(SwarmUIAPIBackends.MultiShotsParam_Wan, out bool multi)) request["multi_shots"] = multi;
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
-    /// <summary>Seedance 2.5: duration (auto or 4-30, as a string), aspect_ratio, resolution (480p/720p),
-    /// generate_audio. Takes no seed input - seed is only returned in the response.</summary>
-    private static void BuildSeedance25VideoParams(T2IParamInput input, JObject request, ModelDefinition model, bool endImage)
+    /// <summary>Seedance 2.0 and 2.5 share the same controls except for duration and the optional last frame.</summary>
+    private static void BuildSeedanceVideoParams(T2IParamInput input, JObject request, ModelDefinition model)
     {
-        Put(input, request, "duration", SwarmUIAPIBackends.DurationParam_Seedance25);
+        Put(input, request, "duration", model.Family == "video.seedance2"
+            ? SwarmUIAPIBackends.DurationParam_Seedance2 : SwarmUIAPIBackends.DurationParam_Seedance25);
         Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Seedance2);
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Seedance2);
         if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_Seedance2, out bool audio)) request["generate_audio"] = audio;
-        if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
-        if (model.ExtraFlags.Contains("fal_seedance_ref_params"))
+        if (model.Family == "video.seedance25_i2v") Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
+        if (model.ExtraFlags.Contains("fal_ref_images"))
         {
             AddReferenceUrls(input, request, "image_urls", "video_urls", "audio_urls");
         }
@@ -1453,7 +1325,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
     }
 
     /// <summary>MiniMax H3: integer duration, resolution on its own 768P/2K/4K scale, prompt expansion.
-    /// Takes no seed. Aspect ratio applies to t2v and ref2v only - i2v follows the input image.</summary>
+    /// Aspect ratio applies to t2v and ref2v only - i2v follows the input image.</summary>
     private static void BuildH3VideoParams(T2IParamInput input, JObject request, T2IRegisteredParam<string> aspect, bool endImage, bool refs)
     {
         PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_H3);
@@ -1476,7 +1348,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
         if (request.Remove("image_url", out JToken start)) request["start_image_url"] = start;
         if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
-        AddSeedAndNegative(input, request, negative: false);
     }
 
     /// <summary>Vidu Q4 image-to-video: integer duration 3-16, resolution up to 4K, seed. No aspect ratio or audio switch.</summary>
@@ -1484,7 +1355,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
     {
         PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_Vidu4);
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Vidu4);
-        AddSeedAndNegative(input, request, negative: false);
     }
 
     /// <summary>PixVerse C1 and V6 Max: integer duration 1-15, resolution, generate_audio_switch, seed.
@@ -1495,7 +1365,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_PixVerse6);
         if (aspect) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_PixVerse6);
         if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["generate_audio_switch"] = audio;
-        AddSeedAndNegative(input, request, negative: model.ExtraFlags.Contains("fal_video_negative"));
+        if (model.ExtraFlags.Contains("fal_video_negative")) AddVideoNegative(input, request);
     }
 
     /// <summary>LTX 2.5 Pro and Fast: duration is an integer enum or auto (omitted), resolution, fps, generate_audio.
@@ -1528,7 +1398,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (aspect) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Kandinsky6);
         if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["generate_audio"] = audio;
         if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>MiniMax H3 Max and Max Turbo: duration, resolution (480P/768P/1080P), aspect_ratio on text-to-video, seed, and a
@@ -1540,7 +1410,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (aspect) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_H3);
         request["prompt_expansion_mode"] = input.TryGet(SwarmUIAPIBackends.PromptExpansionModeParam_H3Max, out string mode) && !string.IsNullOrEmpty(mode) ? mode : "balanced";
         if (endImage) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
-        AddSeedAndNegative(input, request, negative: false);
     }
 
     /// <summary>Gemini Omni Flash v1.2: integer duration 3-15, resolution up to 4k, aspect_ratio (16:9 or 9:16). No seed, audio or negative.</summary>
@@ -1591,18 +1460,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         BuildOmniVideoParams(input, request, endImage: false);
     }
 
-    /// <summary>FLUX.2 [flash] and [turbo] text-to-image: image_size, batch (up to 4), seed, format, safety, prompt expansion.
-    /// No safety_tolerance, steps or negative prompt.</summary>
-    private static void BuildFlux2FastImageParams(T2IParamInput input, JObject request)
-    {
-        request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Fal, out string size) ? size : "landscape_4_3";
-        request["num_images"] = Math.Min(GetNumImages(input), 4);
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
-        if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
-        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
-        if (input.TryGet(SwarmUIAPIBackends.PromptExpansionParam_Wan, out bool expand)) request["enable_prompt_expansion"] = expand;
-    }
-
     /// <summary>Image size for the auto-capable edit size param: 'auto' means leave it out so the endpoint keeps its own default.</summary>
     private static void PutSizeUnlessAuto(T2IParamInput input, JObject request)
     {
@@ -1617,12 +1474,10 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
     private static void BuildKrea3ImageParams(T2IParamInput input, JObject request)
     {
         request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Flux2Edit, out string size) && !string.IsNullOrEmpty(size) ? size : "auto";
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
         Put(input, request, "reasoning_level", SwarmUIAPIBackends.ReasoningLevelParam_Krea3);
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
         if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
-        if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalImage, out string neg) && !string.IsNullOrEmpty(neg)) request["negative_prompt"] = neg;
-        request.Remove("image_url");
+        if (input.TryGet(T2IParamTypes.NegativePrompt, out string neg) && !string.IsNullOrEmpty(neg)) request["negative_prompt"] = neg;
     }
 
     /// <summary>Microsoft MAI Image 2.7: image_size (min side 768), 1K/2K preset resolution, output format, background.
@@ -1642,7 +1497,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "background", SwarmUIAPIBackends.BackgroundParam_Mai);
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
         if (request.Value<string>("background") == "transparent") request["output_format"] = "png";
-        request.Remove("image_url");
     }
 
     /// <summary>Meta Muse Image: aspect_ratio as "w:h" (omitted for auto), batch up to 10, output format. No seed or size.</summary>
@@ -1651,7 +1505,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspect) && aspect != "auto") request["aspect_ratio"] = aspect;
         request["num_images"] = Math.Min(GetNumImages(input), 10);
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_FalAspect, out string format)) request["output_format"] = format;
-        request.Remove("image_url");
     }
 
     /// <summary>Luma Uni-1: aspect_ratio and web search on text-to-image, style, png/jpeg output, safety. Extra images go in
@@ -1666,7 +1519,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "style", SwarmUIAPIBackends.StyleParam_Uni1);
         if (input.TryGet(SwarmUIAPIBackends.OutputFormatParam_Fal, out string format)) request["output_format"] = format;
         if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safe)) request["enable_safety_checker"] = safe;
-        request.Remove("image_urls");
         if (!edit)
         {
             AddReferenceUrls(input, request, "reference_image_urls", null, null);
@@ -1684,7 +1536,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (edit)
         {
             request["image_size"] = input.TryGet(SwarmUIAPIBackends.ImageSizeParam_Flux2Edit, out string size) && !string.IsNullOrEmpty(size) ? size : "auto";
-            request.Remove("image_url");
         }
         else
         {
@@ -1700,12 +1551,10 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
     private static void BuildFibo2ImageParams(T2IParamInput input, JObject request, bool edit)
     {
         if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalImage, out string aspect) && aspect != "auto") request["aspect_ratio"] = aspect;
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
         if (edit)
         {
             if (request.Remove("prompt", out JToken prompt)) request["instruction"] = prompt;
             if (MaskDataUrl(input) is string mask) request["mask_url"] = mask;
-            request.Remove("image_url");
         }
         else
         {
@@ -1729,82 +1578,18 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         request["video_url"] = videoUrl;
     }
 
-    /// <summary>Grok Imagine Video: duration, aspect_ratio, generate_audio, negative_prompt, seed</summary>
-    private static void BuildGrokVideoParams(T2IParamInput input, JObject request)
+    private static void BuildGrokVideoParams(T2IParamInput input, JObject request, ModelDefinition model)
     {
-        if (input.TryGet(SwarmUIAPIBackends.DurationParam_FalVideo, out string duration))
+        PutInt(input, request, "duration", SwarmUIAPIBackends.DurationParam_FalVideo);
+        Put(input, request, "resolution", model.ExtraFlags.Contains("fal_grok_hd")
+            ? SwarmUIAPIBackends.ResolutionParam_FalVideo : SwarmUIAPIBackends.ResolutionParam_FalGrok720);
+        if (model.ExtraFlags.Contains("fal_grok_aspect")) Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_FalVideo);
+        if (model.ExtraFlags.Contains("fal_end_image_url")) Put(input, request, "end_image_url", SwarmUIAPIBackends.EndImageUrlParam);
+        if (model.ExtraFlags.Contains("fal_video_audio") && input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio))
         {
-            if (int.TryParse(duration, out int durationInt))
-            {
-                request["duration"] = durationInt;
-            }
+            request["generate_audio"] = audio;
         }
-        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_FalVideo, out string aspectRatio))
-        {
-            request["aspect_ratio"] = aspectRatio;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool genAudio))
-        {
-            request["generate_audio"] = genAudio;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalVideo, out string negPrompt) && !string.IsNullOrEmpty(negPrompt))
-        {
-            request["negative_prompt"] = negPrompt;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0)
-        {
-            request["seed"] = seed;
-        }
-    }
-
-    /// <summary>Seedance 2.0: duration (auto/4-15), aspect_ratio (many incl auto), resolution (480p/720p), generate_audio, seed</summary>
-    private static void BuildSeedance2VideoParams(T2IParamInput input, JObject request)
-    {
-        if (input.TryGet(SwarmUIAPIBackends.DurationParam_Seedance2, out string duration))
-        {
-            request["duration"] = duration;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_Seedance2, out string aspectRatio))
-        {
-            request["aspect_ratio"] = aspectRatio;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_Seedance2, out string resolution))
-        {
-            request["resolution"] = resolution;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_Seedance2, out bool genAudio))
-        {
-            request["generate_audio"] = genAudio;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0)
-        {
-            request["seed"] = seed;
-        }
-    }
-
-    /// <summary>Seedance 1.0: duration (2-12), aspect_ratio (no auto), resolution (480p/720p/1080p), camera_fixed, seed</summary>
-    private static void BuildSeedance1VideoParams(T2IParamInput input, JObject request)
-    {
-        if (input.TryGet(SwarmUIAPIBackends.DurationParam_Seedance1, out string duration))
-        {
-            request["duration"] = duration;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.AspectRatioParam_Seedance1, out string aspectRatio))
-        {
-            request["aspect_ratio"] = aspectRatio;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.ResolutionParam_Seedance1, out string resolution))
-        {
-            request["resolution"] = resolution;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.CameraFixedParam_Seedance1, out bool cameraFixed))
-        {
-            request["camera_fixed"] = cameraFixed;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0)
-        {
-            request["seed"] = seed;
-        }
+        if (input.TryGet(SwarmUIAPIBackends.SafetyCheckerParam_Fal, out bool safety)) request["enable_safety_checker"] = safety;
     }
 
     /// <summary>Attaches reference media. Endpoints disagree on the field names (Seedance uses image_urls,
@@ -1831,33 +1616,25 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         }
     }
 
-    /// <summary>Image utilities (upscalers, background removal, face restoration). Input image comes from AttachInputMedia.</summary>
-    private static void BuildUtilityImageParams(T2IParamInput input, JObject request)
+    private static void BuildUtilityParams(T2IParamInput input, JObject request, ModelDefinition model)
     {
-        if (input.TryGet(SwarmUIAPIBackends.UpscaleFactorParam_FalUtility, out double scale))
+        if (model.ProducesVideo)
         {
-            request["upscale_factor"] = scale;
+            if (!input.TryGet(SwarmUIAPIBackends.VideoUrlParam_FalUtility, out string videoUrl) || string.IsNullOrWhiteSpace(videoUrl))
+            {
+                throw new SwarmUserErrorException("Supply an Input Video URL for this video utility.");
+            }
+            request["video_url"] = videoUrl.Trim();
+        }
+        if (ModelCapabilities.UpscaleField(model) is string field && input.TryGet(SwarmUIAPIBackends.UpscaleFactorParam_FalUtility, out double scale))
+        {
+            request[field] = scale;
         }
     }
 
-    /// <summary>Video utilities (video upscale, video background removal). These take video_url, not image_url.</summary>
-    private static void BuildUtilityVideoParams(T2IParamInput input, JObject request)
+    private static void AddVideoNegative(T2IParamInput input, JObject request)
     {
-        if (input.TryGet(SwarmUIAPIBackends.VideoUrlParam_FalUtility, out string videoUrl) && !string.IsNullOrEmpty(videoUrl))
-        {
-            request["video_url"] = videoUrl;
-        }
-        if (input.TryGet(SwarmUIAPIBackends.UpscaleFactorParam_FalUtility, out double scale))
-        {
-            request["upscale_factor"] = scale;
-        }
-    }
-
-    /// <summary>Adds the fields shared by every video family: an optional negative prompt and the seed.</summary>
-    private static void AddSeedAndNegative(T2IParamInput input, JObject request, bool negative)
-    {
-        if (negative && input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalVideo, out string neg) && !string.IsNullOrEmpty(neg)) request["negative_prompt"] = neg;
-        if (input.TryGet(SwarmUIAPIBackends.SeedParam_Fal, out long seed) && seed >= 0) request["seed"] = seed;
+        if (input.TryGet(SwarmUIAPIBackends.NegativePromptParam_FalVideo, out string neg) && !string.IsNullOrEmpty(neg)) request["negative_prompt"] = neg;
     }
 
     private static void Put(T2IParamInput input, JObject request, string field, T2IRegisteredParam<string> param)
@@ -1888,7 +1665,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (seconds > 0) request["num_frames"] = Math.Clamp(seconds * 16 + 1, 17, 161);
         Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Wan22);
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Wan22);
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>PixVerse v5: duration (5 or 8), aspect, resolution (360p-1080p), negative, seed. No audio.</summary>
@@ -1898,7 +1675,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (seconds > 0) request["duration"] = seconds;
         Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_PixVerse);
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_PixVerse);
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>LTX-2 19B: video_size + num_frames at 25fps, generate_audio, negative, seed.
@@ -1908,7 +1685,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         int seconds = Seconds(input, SwarmUIAPIBackends.DurationParam_Ltx2);
         if (seconds > 0) request["num_frames"] = seconds * 25 + 1;
         if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["generate_audio"] = audio;
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>LTX-13B distilled: resolution (480p/720p), aspect (incl auto), negative, seed, num_frames at 24fps.</summary>
@@ -1918,7 +1695,7 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (seconds > 0) request["num_frames"] = seconds * 24 + 1;
         Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Ltx13b);
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Ltx13b);
-        AddSeedAndNegative(input, request, negative: true);
+        AddVideoNegative(input, request);
     }
 
     /// <summary>Vidu Q3: duration (int), aspect, resolution, seed. Audio field is 'audio', not 'generate_audio'. No negative.</summary>
@@ -1929,13 +1706,6 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         if (input.TryGet(SwarmUIAPIBackends.GenerateAudioParam_FalVideo, out bool audio)) request["audio"] = audio;
         Put(input, request, "aspect_ratio", SwarmUIAPIBackends.AspectRatioParam_Vidu);
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Vidu);
-        AddSeedAndNegative(input, request, negative: false);
-    }
-
-    public override string GetEndpointUrl(ModelDefinition model, ProviderDefinition provider, T2IParamInput input)
-    {
-        string path = !string.IsNullOrEmpty(model.EndpointOverride) ? model.EndpointOverride : model.Id;
-        return $"{provider.BaseUrl}/{path}";
     }
 
     public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
