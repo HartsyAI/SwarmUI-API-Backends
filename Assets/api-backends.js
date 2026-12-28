@@ -28,13 +28,12 @@ let APIBackendsConfig = {
 
     coreParamsToHide: [
         'steps', 'cfgscale', 'width', 'height', 'sidelength', 'aspectratio',
-        'seed', 'batchsize', 'initimage', 'initimagecreativity', 'initimageresettonorm',
-        'initimagenoise', 'maskimage', 'maskblur', 'maskgrow', 'maskshrinkgrow',
-        'useinpaintingencode', 'initimagerecompositemask', 'unsamplepprompt', 'zeronegative',
+        'seed', 'batchsize', 'initimage', 'maskimage', 'zeronegative',
+        'audiosilentprefixduration', 'audiosilentsuffixduration',
         'seamlesstileable', 'cascadelatentcompression', 'sd3textencs',
         'fluxguidancescale', 'fluxdisableguidance', 'clipstopatlayer',
         'vaetilesize', 'vaetileoverlap', 'removebackground', 'automaticvae',
-        'modelspecificenhancements', 'altresolutionheightmult', 'rawresolution',
+        'modelspecificenhancements', 'altresolutionheightmultiplier', 'rawresolution',
         'outputintermediateimages', 'justloadmodel', 'noseedincrement'
     ],
 
@@ -61,7 +60,8 @@ let APIBackendsConfig = {
         'segmentrefining',      // Segment Refining
         'segmentparamoverrides',// Segment Param Overrides
         'advancedsampling',     // Advanced Sampling
-        // NOTE: 'initimage' intentionally NOT here - BFL models use Init Image for image_prompt/input_image
+        'imageprompting',       // Local prompt encoders
+        'initimage',            // The supported source and mask inputs are handled separately.
         'freeu',                // FreeU
         'texttovideo',          // Text to Video (local video gen)
         'texttoaudio',          // Text to Audio

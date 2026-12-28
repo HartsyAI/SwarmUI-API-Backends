@@ -54,6 +54,32 @@ public sealed partial class BackendTests : IClassFixture<TestHost>
         }
     }
 
+    [Theory]
+    [InlineData("openai_api", "https://api.openai.com/v1/images/edits", "/v1/images/generations", "/v1/images/edits")]
+    [InlineData("grok_api", "https://api.x.ai/v1/videos/extensions", "", "/v1/videos/extensions")]
+    [InlineData("google_api", "https://generativelanguage.googleapis.com/v1beta/interactions", "/v1beta/models", "/v1beta/interactions")]
+    [InlineData("fal_api", "https://fal.run/fal-ai/flux/dev", "/", "/fal-ai/flux/dev")]
+    [InlineData("bfl_api", "https://api.bfl.ai/v1/flux-dev", "", "/v1/flux-dev")]
+    [InlineData("ideogram_api", "https://api.ideogram.ai/remix", "/generate", "/remix")]
+    public void CustomProviderKeepsAlternateRoutesOnProxy(string id, string endpoint, string suffix, string expected)
+    {
+        string defaultUrl = APIProviderRegistry.Instance.ProviderDefs[id].BaseUrl;
+        const string proxy = "http://localhost:7802/proxy";
+        Assert.Equal(endpoint, DynamicAPIBackend.ResolveEndpoint(defaultUrl, endpoint, ""));
+        Assert.Equal(proxy + expected, DynamicAPIBackend.ResolveEndpoint(defaultUrl, endpoint, proxy + suffix));
+    }
+
+    [Theory]
+    [InlineData("bfl_api", "polling_url", "http://localhost:7802/result")]
+    [InlineData("grok_api", "request_id", "local-job")]
+    public async Task InterruptStopsJobPolling(string id, string field, string value)
+    {
+        RequestConfig config = APIProviderRegistry.Instance.Providers[id].RequestConfig;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => config.ProcessResponse(
+            new JObject { [field] = value }, new Uri("http://localhost:7802/v1/videos/generations"),
+            "test-only", new CancellationToken(true)));
+    }
+
     [Fact]
     public void ImageRequestKeepsPromptSizeAndCount()
     {

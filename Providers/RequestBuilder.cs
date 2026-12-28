@@ -18,7 +18,7 @@ public interface IRequestBuilder
     JObject BuildRequest(T2IParamInput input, ModelDefinition model, ProviderDefinition provider);
 
     /// <summary>Processes the API response and extracts image data.</summary>
-    Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null);
+    Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel);
 }
 
 /// <summary>Factory for getting the appropriate request builder for a provider.</summary>
@@ -50,7 +50,7 @@ public abstract class BaseRequestBuilder : IRequestBuilder
 {
     protected static readonly HttpClient HttpClient = NetworkBackendUtils.MakeHttpClient();
     public abstract JObject BuildRequest(T2IParamInput input, ModelDefinition model, ProviderDefinition provider);
-    public abstract Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null);
+    public abstract Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel);
 
     /// <summary>How many images this single API call should return.
     /// Swarm's Images param is the number of separate generation calls it will make - it already loops and
@@ -61,9 +61,9 @@ public abstract class BaseRequestBuilder : IRequestBuilder
         return input.TryGet(T2IParamTypes.BatchSize, out int num) && num > 0 ? num : 1;
     }
 
-    protected static async Task<byte[]> DownloadImageFromUrl(string url)
+    protected static async Task<byte[]> DownloadImageFromUrl(string url, CancellationToken cancel)
     {
-        return await HttpClient.GetByteArrayAsync(url);
+        return await HttpClient.GetByteArrayAsync(url, cancel);
     }
 
     /// <summary>Splits a comma-separated URL list into a JSON array, or null if empty.</summary>
@@ -83,7 +83,7 @@ public abstract class BaseRequestBuilder : IRequestBuilder
 
     /// <summary>Pulls every image out of a provider's result array, taking base64 where offered and
     /// downloading otherwise. Providers return one entry per image requested.</summary>
-    protected static async Task<byte[][]> CollectImages(JArray entries, string base64Key, string urlKey, string providerName)
+    protected static async Task<byte[][]> CollectImages(JArray entries, string base64Key, string urlKey, string providerName, CancellationToken cancel)
     {
         List<byte[]> results = [];
         foreach (JToken entry in entries)
@@ -97,7 +97,7 @@ public abstract class BaseRequestBuilder : IRequestBuilder
             string url = entry[urlKey]?.ToString();
             if (!string.IsNullOrEmpty(url))
             {
-                results.Add(url.StartsWith("data:") ? DecodeBase64Image(url) : await DownloadImageFromUrl(url));
+                results.Add(url.StartsWith("data:") ? DecodeBase64Image(url) : await DownloadImageFromUrl(url, cancel));
             }
         }
         if (results.Count == 0)
@@ -158,14 +158,14 @@ public sealed class OpenAIRequestBuilder : BaseRequestBuilder
     private static string SizeForOpenAIModel(T2IParamInput input)
         => input.TryGet(SwarmUIAPIBackends.SizeParam_GPTImage2, out string size) ? size : "1024x1024";
 
-    public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
+    public override async Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel)
     {
         JArray data = response["data"] as JArray;
         if (data is null || data.Count is 0)
         {
             throw new Exception("No image data in OpenAI response");
         }
-        return await CollectImages(data, "b64_json", "url", "OpenAI");
+        return await CollectImages(data, "b64_json", "url", "OpenAI", cancel);
     }
 }
 
@@ -359,14 +359,14 @@ public sealed class IdeogramRequestBuilder : BaseRequestBuilder
         return new JObject { ["image_request"] = requestBody };
     }
 
-    public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
+    public override async Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel)
     {
         JArray data = response["data"] as JArray;
         if (data is null || data.Count == 0)
         {
             throw new Exception("No image data in Ideogram response");
         }
-        return await CollectImages(data, null, "url", "Ideogram");
+        return await CollectImages(data, null, "url", "Ideogram", cancel);
     }
 }
 
@@ -527,7 +527,7 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         return request;
     }
 
-    public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
+    public override async Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel)
     {
         if (string.IsNullOrEmpty(apiKey))
         {
@@ -538,22 +538,22 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
         {
             throw new Exception($"Black Forest Labs response missing polling_url. Response: {response}");
         }
-        return [await PollForResult(pollingUrl, apiKey)];
+        return [await PollForResult(pollingUrl, apiKey, cancel)];
     }
 
-    private async Task<byte[]> PollForResult(string pollingUrl, string apiKey)
+    private async Task<byte[]> PollForResult(string pollingUrl, string apiKey, CancellationToken cancel)
     {
         // Video jobs run for minutes, so the budget is 450 polls at 2 seconds each.
         int maxAttempts = 450;
         int delayMs = 2000;
         for (int i = 0; i < maxAttempts; i++)
         {
-            await Task.Delay(delayMs);
+            await Task.Delay(delayMs, cancel);
             using HttpRequestMessage pollRequest = new(HttpMethod.Get, pollingUrl);
             pollRequest.Headers.TryAddWithoutValidation("x-key", apiKey);
             pollRequest.Headers.TryAddWithoutValidation("accept", "application/json");
-            using HttpResponseMessage pollResponse = await HttpClient.SendAsync(pollRequest);
-            string content = await pollResponse.Content.ReadAsStringAsync();
+            using HttpResponseMessage pollResponse = await HttpClient.SendAsync(pollRequest, cancel);
+            string content = await pollResponse.Content.ReadAsStringAsync(cancel);
             JObject result = JObject.Parse(content);
             string status = result["status"]?.ToString();
             Logs.Verbose($"[BFL] Polling status: {status}");
@@ -565,7 +565,7 @@ public sealed class BlackForestRequestBuilder : BaseRequestBuilder
                 {
                     throw new Exception($"BFL result ready but carried no sample URL. Result: {result["result"]}");
                 }
-                return await DownloadImageFromUrl(sampleUrl);
+                return await DownloadImageFromUrl(sampleUrl, cancel);
             }
             if (status is "Error" or "Failed" or "Request Moderated" or "Content Moderated")
             {
@@ -584,7 +584,6 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
 {
     /// <summary>Video jobs are asynchronous: start at /v1/videos/generations, then poll /v1/videos/{request_id}.</summary>
     public const string VideoGenerationUrl = "https://api.x.ai/v1/videos/generations";
-    private const string VideoPollUrl = "https://api.x.ai/v1/videos/";
 
     public const string VideoEditUrl = "https://api.x.ai/v1/videos/edits";
     public const string VideoExtensionUrl = "https://api.x.ai/v1/videos/extensions";
@@ -650,17 +649,17 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
         return request;
     }
 
-    private async Task<byte[]> PollVideo(string requestId, string apiKey)
+    private async Task<byte[]> PollVideo(Uri requestUri, string requestId, string apiKey, CancellationToken cancel)
     {
         const int maxAttempts = 240;
         const int delayMs = 5000;
         for (int i = 0; i < maxAttempts; i++)
         {
-            await Task.Delay(delayMs);
-            using HttpRequestMessage poll = new(HttpMethod.Get, VideoPollUrl + Uri.EscapeDataString(requestId));
+            await Task.Delay(delayMs, cancel);
+            using HttpRequestMessage poll = new(HttpMethod.Get, new Uri(requestUri, Uri.EscapeDataString(requestId)));
             poll.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
-            using HttpResponseMessage pollResponse = await HttpClient.SendAsync(poll);
-            string content = await pollResponse.Content.ReadAsStringAsync();
+            using HttpResponseMessage pollResponse = await HttpClient.SendAsync(poll, cancel);
+            string content = await pollResponse.Content.ReadAsStringAsync(cancel);
             if (!pollResponse.IsSuccessStatusCode)
             {
                 throw new Exception($"Grok video poll failed ({(int)pollResponse.StatusCode}): {content}");
@@ -675,7 +674,7 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
                 {
                     throw new Exception($"Grok video finished without a URL (it may have been blocked by moderation). Result: {result}");
                 }
-                return await DownloadImageFromUrl(url);
+                return await DownloadImageFromUrl(url, cancel);
             }
             if (status is "failed" or "expired")
             {
@@ -710,7 +709,7 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
         return request;
     }
 
-    public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
+    public override async Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel)
     {
         string requestId = response["request_id"]?.ToString();
         if (!string.IsNullOrEmpty(requestId))
@@ -719,14 +718,14 @@ public sealed class GrokRequestBuilder : BaseRequestBuilder
             {
                 throw new Exception("Grok video polling needs an API key.");
             }
-            return [await PollVideo(requestId, apiKey)];
+            return [await PollVideo(requestUri, requestId, apiKey, cancel)];
         }
         JArray data = response["data"] as JArray;
         if (data is null || data.Count is 0)
         {
             throw new Exception("No image data in Grok response");
         }
-        return await CollectImages(data, "b64_json", "url", "Grok");
+        return await CollectImages(data, "b64_json", "url", "Grok", cancel);
     }
 }
 
@@ -824,7 +823,7 @@ public sealed class GoogleRequestBuilder : BaseRequestBuilder
         };
     }
 
-    public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
+    public override async Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel)
     {
         if (response["steps"] is JArray steps)
         {
@@ -1708,12 +1707,12 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
         Put(input, request, "resolution", SwarmUIAPIBackends.ResolutionParam_Vidu);
     }
 
-    public override async Task<byte[][]> ProcessResponse(JObject response, ProviderDefinition provider, string apiKey = null)
+    public override async Task<byte[][]> ProcessResponse(JObject response, Uri requestUri, string apiKey, CancellationToken cancel)
     {
         // Most image models return an array, one entry per image requested.
         if (response["images"] is JArray images && images.Count > 0)
         {
-            return await CollectImages(images, "base64", "url", "Fal.ai");
+            return await CollectImages(images, "base64", "url", "Fal.ai", cancel);
         }
         // Some models return a single object instead.
         foreach (string key in (string[])["image", "video"])
@@ -1721,12 +1720,12 @@ public sealed partial class FalRequestBuilder : BaseRequestBuilder
             string url = response[key]?["url"]?.ToString();
             if (!string.IsNullOrEmpty(url))
             {
-                return [url.StartsWith("data:") ? DecodeBase64Image(url) : await DownloadImageFromUrl(url)];
+                return [url.StartsWith("data:") ? DecodeBase64Image(url) : await DownloadImageFromUrl(url, cancel)];
             }
         }
         if (response["output"] is JArray outputArr && outputArr.Count > 0)
         {
-            return await CollectImages(outputArr, null, "url", "Fal.ai");
+            return await CollectImages(outputArr, null, "url", "Fal.ai", cancel);
         }
         throw new Exception($"Fal.ai response missing image/video data. Response keys: {string.Join(", ", response.Properties().Select(p => p.Name))}");
     }

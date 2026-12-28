@@ -81,7 +81,10 @@ test('editing uses core mask and batch controls and leaves ACE-Step intact', asy
             {id:'batchsize', group:{id:'swarminternal'}, feature_flag:null},
             {id:'lyrics', group:{id:'texttoaudio'}, feature_flag:'audio_ace_inputs'},
             {id:'localcontrol', feature_flag:'controlnet'},
-            {id:'donotsave', group:{id:'swarminternal'}, feature_flag:null}
+            {id:'donotsave', group:{id:'swarminternal'}, feature_flag:null},
+            {id:'unsamplerprompt', group:{id:'initimage'}, feature_flag:null},
+            {id:'audiosilentprefixduration', group:{id:'otherfixes'}, feature_flag:null},
+            {id:'textencodedimage', group:{id:'imageprompting'}, feature_flag:null}
         );
         let flags = () => gen_param_types.map(p => p.feature_flag);
         let original = flags();
@@ -93,7 +96,8 @@ test('editing uses core mask and batch controls and leaves ACE-Step intact', asy
         let [, hidden] = featureSetChangers[0]();
         return {original, editing, restored:flags(), removed, hidden};
     });
-    assert.deepEqual(result.editing, ['__api_incompatible__', null, null, '__api_incompatible__', '__api_incompatible__', null]);
+    let hidden = '__api_incompatible__';
+    assert.deepEqual(result.editing, [hidden, null, null, hidden, hidden, null, hidden, hidden, hidden]);
     assert.deepEqual(result.restored, result.original);
     assert.ok(!result.removed.includes('controlnet'));
     assert.ok(!result.hidden.includes('audio_ace_inputs'));

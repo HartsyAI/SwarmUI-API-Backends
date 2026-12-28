@@ -20,5 +20,5 @@ public class RequestConfig
     public Func<T2IParamInput, JObject> BuildRequest { get; set; }
 
     /// <summary>Function to process the API response into one byte array per returned image.</summary>
-    public Func<JObject, string, Task<byte[][]>> ProcessResponse { get; set; }
+    public Func<JObject, Uri, string, CancellationToken, Task<byte[][]>> ProcessResponse { get; set; }
 }

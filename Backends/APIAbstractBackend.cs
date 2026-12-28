@@ -48,40 +48,29 @@ public abstract class APIAbstractBackend : AbstractT2IBackend
 
     public override async Task<Image[]> Generate(T2IParamInput input)
     {
-        try
+        Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Starting generation with model: {CurrentModelName}");
+        (RequestConfig config, string apiKey) = Authorize(input);
+        string baseUrl = GetBaseUrl(input, config.BaseUrl);
+        JObject requestBody = config.BuildRequest(input);
+        using HttpRequestMessage request = CreateHttpRequest(baseUrl, requestBody, input, apiKey);
+        using HttpResponseMessage response = await HttpClient.SendAsync(request, input.InterruptToken);
+        string responseText = await response.Content.ReadAsStringAsync(input.InterruptToken);
+        if (!response.IsSuccessStatusCode)
         {
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Starting generation with model: {CurrentModelName}");
-            (RequestConfig config, string apiKey) = Authorize(input);
-            string baseUrl = GetBaseUrl(input, config.BaseUrl);
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Using base URL: {baseUrl}");
-            JObject requestBody = config.BuildRequest(input);
-            using HttpRequestMessage request = CreateHttpRequest(baseUrl, requestBody, input, apiKey);
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - {request.Method} {request.RequestUri}");
-            using HttpResponseMessage response = await HttpClient.SendAsync(request, input.InterruptToken);
-            string responseText = await response.Content.ReadAsStringAsync(input.InterruptToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                Logs.Error($"[APIAbstractBackend] {GetType().Name} - API request failed: {response.StatusCode} - {responseText}");
-                throw new Exception($"API request failed: {responseText}");
-            }
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Received successful response: {response.StatusCode}");
-            JObject responseJson = JObject.Parse(responseText);
-            if (responseJson["draft_id"]?.Type == JTokenType.String
-                && APIProviderRegistry.TryGetModel(input.Get(T2IParamTypes.Model)?.Name ?? "", out ModelDefinition selected)
-                && selected.Family == "video.kling45")
-            {
-                input.ExtraMeta["fal_draft_id"] = (string)responseJson["draft_id"];
-                if (responseJson["draft_expires_at"] is JToken expiry) input.ExtraMeta["fal_draft_expires_at"] = expiry.ToString();
-            }
-            byte[][] data = await config.ProcessResponse(responseJson, apiKey);
-            MediaType mediaType = DetermineResponseMediaType(responseJson, input);
-            Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Response media type: {mediaType.Extension}, {data.Length} result(s)");
-            return [.. data.Select(d => new Image(d, mediaType))];
+            throw new SwarmUserErrorException($"API request failed ({(int)response.StatusCode} {response.StatusCode}). Check your provider settings and model inputs.");
         }
-        catch (Exception ex)
+        Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Received successful response: {response.StatusCode}");
+        JObject responseJson = JObject.Parse(responseText);
+        if (responseJson["draft_id"]?.Type == JTokenType.String
+            && APIProviderRegistry.TryGetModel(input.Get(T2IParamTypes.Model)?.Name ?? "", out ModelDefinition selected)
+            && selected.Family == "video.kling45")
         {
-            Logs.Error($"[APIAbstractBackend] {GetType().Name} - Error during generation: {ex.Message}");
-            throw;
+            input.ExtraMeta["fal_draft_id"] = (string)responseJson["draft_id"];
+            if (responseJson["draft_expires_at"] is JToken expiry) input.ExtraMeta["fal_draft_expires_at"] = expiry.ToString();
         }
+        byte[][] data = await config.ProcessResponse(responseJson, request.RequestUri, apiKey, input.InterruptToken);
+        MediaType mediaType = DetermineResponseMediaType(responseJson, input);
+        Logs.Verbose($"[APIAbstractBackend] {GetType().Name} - Response media type: {mediaType.Extension}, {data.Length} result(s)");
+        return [.. data.Select(d => new Image(d, mediaType))];
     }
 }

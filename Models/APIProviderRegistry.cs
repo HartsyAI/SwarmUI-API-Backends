@@ -74,7 +74,7 @@ public sealed class APIProviderRegistry
                     }
                     return requestBuilder.BuildRequest(input, modelDef, providerDef);
                 },
-                ProcessResponse = (response, apiKey) => requestBuilder.ProcessResponse(response, providerDef, apiKey)
+                ProcessResponse = requestBuilder.ProcessResponse
             }
         };
     }

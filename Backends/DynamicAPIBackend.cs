@@ -145,7 +145,33 @@ public class DynamicAPIBackend : APIAbstractBackend
 
     protected override string GetBaseUrl(T2IParamInput input, string defaultUrl)
     {
-        string baseUrl = !string.IsNullOrEmpty(Settings.CustomBaseUrl) ? Settings.CustomBaseUrl : defaultUrl;
+        string endpoint = ProviderEndpoint(input, defaultUrl);
+        return ResolveEndpoint(defaultUrl, endpoint, Settings.CustomBaseUrl);
+    }
+
+    /// <summary>Keep alternate routes such as edits and video on the configured provider or proxy.</summary>
+    internal static string ResolveEndpoint(string defaultUrl, string endpoint, string customBase)
+    {
+        if (string.IsNullOrWhiteSpace(customBase))
+        {
+            return endpoint;
+        }
+        string root = customBase.Trim().TrimEnd('/');
+        if (endpoint.StartsWith(defaultUrl, StringComparison.Ordinal))
+        {
+            return root + endpoint[defaultUrl.Length..];
+        }
+        // Some provider defaults include a full route, which a custom URL may also include.
+        string defaultPath = new Uri(defaultUrl).AbsolutePath.TrimEnd('/');
+        if (defaultPath.Length > 0 && root.EndsWith(defaultPath, StringComparison.Ordinal))
+        {
+            root = root[..^defaultPath.Length];
+        }
+        return root + new Uri(endpoint).PathAndQuery;
+    }
+
+    private static string ProviderEndpoint(T2IParamInput input, string baseUrl)
+    {
         string modelName = input.Get(T2IParamTypes.Model).Name;
         string providerId = GetProviderIdFromModel(modelName);
         ModelDefinition model = APIProviderRegistry.Instance.ModelsByFullName[modelName];
@@ -203,7 +229,6 @@ public class DynamicAPIBackend : APIAbstractBackend
             bool hasGrokInputImage = TryGetImageParam(input, T2IParamTypes.InitImage, out _);
             return hasGrokInputImage ? "https://api.x.ai/v1/images/edits" : baseUrl;
         }
-        Logs.Verbose($"[DynamicAPIBackend] Using base URL: {baseUrl}");
         return baseUrl;
     }
 
